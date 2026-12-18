@@ -1,0 +1,1426 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#fdf3e7">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>html,body{margin:0;background:#fdf3e7;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+</head><body><canvas id="c"></canvas><script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=720,H=1280; cv.width=W; cv.height=H;
+const F=(w,s)=>w+' '+s+'px "Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif';
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function circle(x,y,r,ry){ctx.beginPath(); if(ry&&Math.abs(ry-r)>0.5){ctx.ellipse(x,y,r,ry,0,0,7);}else{ctx.arc(x,y,r,0,7);} ctx.closePath();}
+const IMGS={"p57":"art/p57.jpg","p18":"art/p18.jpg","p20":"art/p20.jpg","p15":"art/p15.jpg","p17":"art/p17.jpg","p14":"art/p14.jpg","p16":"art/p16.jpg","p13":"art/p13.jpg","p6":"art/p6.jpg","p7":"art/p7.jpg","p11":"art/p11.jpg","p12":"art/p12.jpg","p5":"art/p5.jpg","p8":"art/p8.jpg","p9":"art/p9.jpg","p2":"art/p2.jpg","p3":"art/p3.jpg","p4":"art/p4.jpg","p10":"art/p10.jpg","p19":"art/p19.jpg","p21":"art/p21.jpg","p22":"art/p22.jpg","p23":"art/p23.jpg","p24":"art/p24.jpg","p25":"art/p25.jpg","p26":"art/p26.jpg","p27":"art/p27.jpg","p29":"art/p29.jpg","p30":"art/p30.jpg","p31":"art/p31.jpg","p32":"art/p32.jpg","p33":"art/p33.jpg","p34":"art/p34.jpg","p35":"art/p35.jpg","p36":"art/p36.jpg","p37":"art/p37.jpg","p38":"art/p38.jpg","p39":"art/p39.jpg","p40":"art/p40.jpg","p41":"art/p41.jpg","p42":"art/p42.jpg","p43":"art/p43.jpg","p44":"art/p44.jpg","p45":"art/p45.jpg","p46":"art/p46.jpg","p47":"art/p47.jpg","p50":"art/p50.jpg","p51":"art/p51.jpg","p52":"art/p52.jpg","p53":"art/p53.jpg","p54":"art/p54.jpg","p55":"art/p55.jpg","p56":"art/p56.jpg","q39":"art/q39.jpg","q38":"art/q38.jpg","p58":"art/p58.jpg","p59":"art/p59.jpg","p60":"art/p60.jpg","p61":"art/p61.jpg","p62":"art/p62.jpg","p63":"art/p63.jpg","p64":"art/p64.jpg","p65":"art/p65.jpg","p66":"art/p66.jpg","p67":"art/p67.jpg","p68":"art/p68.jpg"};
+const ART={};
+function artImg(k){ if(!k) return null; if(ART[k]) return ART[k];
+  var im=new Image(); im.onload=function(){ dirty=true; if(typeof page==='function' && page() && page().art===k){ initPaint(); buildZones(); buildTrace(); } };
+  im.src=IMGS[k]; ART[k]=im; return im; }
+function ensureArt(){ var p=page(); if(!p) return; artImg(p.art);
+  var n=PAGES[st.i+1]; if(n) artImg(n.art); var q=PAGES[st.i-1]; if(q) artImg(q.art); }
+
+/* ---- sound ---- */
+let AC=null;
+function snd(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return AC; }
+function tone(f,dur,type,vol,delay){
+  const ac=snd(); if(!ac) return;
+  const t0=ac.currentTime+(delay||0);
+  const o=ac.createOscillator(), g=ac.createGain();
+  o.type=type||'sine'; o.frequency.value=f;
+  g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol||0.06,t0+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0+dur+0.02);
+}
+const AUD={el:null,last:''};
+const CLIPS={"I_p57":"audio/I_p57.mp3","p57_daira":"audio/p57_daira.mp3","p57_murabba":"audio/p57_murabba.mp3","p57_muthallath":"audio/p57_muthallath.mp3","N_ananas":"audio/N_ananas.mp3","N_enab":"audio/N_enab.mp3","N_farawla":"audio/N_farawla.mp3","N_karaz":"audio/N_karaz.mp3","N_moz":"audio/N_moz.mp3","N_toffaha":"audio/N_toffaha.mp3","N_beit":"audio/N_beit.mp3","N_gorab":"audio/N_gorab.mp3","N_arabiyya":"audio/N_arabiyya.mp3","N_bahr":"audio/N_bahr.mp3","N_markab":"audio/N_markab.mp3","N_qitar":"audio/N_qitar.mp3","N_qodban":"audio/N_qodban.mp3","N_sahab":"audio/N_sahab.mp3","N_tariq":"audio/N_tariq.mp3","N_tayyara":"audio/N_tayyara.mp3","N_dawa":"audio/N_dawa.mp3","N_doktor":"audio/N_doktor.mp3","N_gaket":"audio/N_gaket.mp3","N_gazma":"audio/N_gazma.mp3","N_hagibat_es3af":"audio/N_hagibat_es3af.mp3","N_hoqna":"audio/N_hoqna.mp3","N_laseq":"audio/N_laseq.mp3","N_minshar":"audio/N_minshar.mp3","N_sahaba":"audio/N_sahaba.mp3","N_sammaha":"audio/N_sammaha.mp3","N_shakosh":"audio/N_shakosh.mp3","N_shamsiyya":"audio/N_shamsiyya.mp3","N_shibshib":"audio/N_shibshib.mp3","N_termometer":"audio/N_termometer.mp3","N_tishirt":"audio/N_tishirt.mp3","N_zahra":"audio/N_zahra.mp3","N_beid":"audio/N_beid.mp3","N_haleeb":"audio/N_haleeb.mp3","N_meftah":"audio/N_meftah.mp3","N_mismar":"audio/N_mismar.mp3","N_nard":"audio/N_nard.mp3","N_nashshaba":"audio/N_nashshaba.mp3","N_taheen":"audio/N_taheen.mp3","N_zubda":"audio/N_zubda.mp3","N_asnan":"audio/N_asnan.mp3","N_ein":"audio/N_ein.mp3","N_fursha":"audio/N_fursha.mp3","N_furshet":"audio/N_furshet.mp3","N_naddara":"audio/N_naddara.mp3","N_qassafa":"audio/N_qassafa.mp3","N_shaar":"audio/N_shaar.mp3","N_zofr":"audio/N_zofr.mp3","N_ahmar":"audio/N_ahmar.mp3","N_akhdar":"audio/N_akhdar.mp3","N_ard":"audio/N_ard.mp3","N_asfar":"audio/N_asfar.mp3","N_azraq":"audio/N_azraq.mp3","N_bonni":"audio/N_bonni.mp3","N_bortoqali":"audio/N_bortoqali.mp3","N_gid":"audio/N_gid.mp3","N_shagara":"audio/N_shagara.mp3","N_waraq":"audio/N_waraq.mp3","I_p14":"audio/I_p14.mp3","I_p17":"audio/I_p17.mp3","N_bint":"audio/N_bint.mp3","N_festan":"audio/N_festan.mp3","N_kaskit":"audio/N_kaskit.mp3","N_qobea":"audio/N_qobea.mp3","N_sandal":"audio/N_sandal.mp3","N_shorts":"audio/N_shorts.mp3","N_walad":"audio/N_walad.mp3","N_baqara":"audio/N_baqara.mp3","N_gamal":"audio/N_gamal.mp3","N_himar":"audio/N_himar.mp3","N_zarafa":"audio/N_zarafa.mp3","N_hasan":"audio/N_hasan.mp3","N_kalb":"audio/N_kalb.mp3","N_kibrit":"audio/N_kibrit.mp3","N_makwa":"audio/N_makwa.mp3","N_nahla":"audio/N_nahla.mp3","N_nar":"audio/N_nar.mp3","N_osfour":"audio/N_osfour.mp3","N_samaka":"audio/N_samaka.mp3","N_shamaa":"audio/N_shamaa.mp3","I_p10":"audio/I_p10.mp3","I_p11":"audio/I_p11.mp3","I_p19":"audio/I_p19.mp3","N_alam":"audio/N_alam.mp3","N_alwan":"audio/N_alwan.mp3","N_baraya":"audio/N_baraya.mp3","N_forshet_resm":"audio/N_forshet_resm.mp3","N_kitab":"audio/N_kitab.mp3","N_mastara":"audio/N_mastara.mp3","N_mimhaya":"audio/N_mimhaya.mp3","I_p13":"audio/I_p13.mp3","I_p22":"audio/I_p22.mp3","I_p23":"audio/I_p23.mp3","I_p24":"audio/I_p24.mp3","p24_dabdoub":"audio/p24_dabdoub.mp3","p24_eid":"audio/p24_eid.mp3","p24_hafla":"audio/p24_hafla.mp3","p24_kora":"audio/p24_kora.mp3","p24_nahla":"audio/p24_nahla.mp3","p24_wi2i3":"audio/p24_wi2i3.mp3","I_p25":"audio/I_p25.mp3","I_p26":"audio/I_p26.mp3","p26_3aroosa":"audio/p26_3aroosa.mp3","p26_3eyat":"audio/p26_3eyat.mp3","p26_dabdoub":"audio/p26_dabdoub.mp3","p26_hafla":"audio/p26_hafla.mp3","p26_senn":"audio/p26_senn.mp3","p26_ze7le2a":"audio/p26_ze7le2a.mp3","I_p27":"audio/I_p27.mp3","p27_3agal":"audio/p27_3agal.mp3","p27_beskleta":"audio/p27_beskleta.mp3","p27_der3":"audio/p27_der3.mp3","p27_ed":"audio/p27_ed.mp3","p27_kobaya":"audio/p27_kobaya.mp3","p27_sam3a":"audio/p27_sam3a.mp3","p27_shatla":"audio/p27_shatla.mp3","p27_telefon":"audio/p27_telefon.mp3","p27_warda":"audio/p27_warda.mp3","I_p29":"audio/I_p29.mp3","p27_nadara":"audio/p27_nadara.mp3","I_p30":"audio/I_p30.mp3","I_p31":"audio/I_p31.mp3","I_p32":"audio/I_p32.mp3","N_p32_kalb":"audio/N_p32_kalb.mp3","N_p32_2ota":"audio/N_p32_2ota.mp3","N_p32_shabshab":"audio/N_p32_shabshab.mp3","N_p32_korra":"audio/N_p32_korra.mp3","N_p32_shams":"audio/N_p32_shams.mp3","I_p33":"audio/I_p33.mp3","N_p33_shampoo":"audio/N_p33_shampoo.mp3","N_p33_fouta":"audio/N_p33_fouta.mp3","N_p33_sabouna":"audio/N_p33_sabouna.mp3","N_p33_magazine":"audio/N_p33_magazine.mp3","N_p33_3aseer":"audio/N_p33_3aseer.mp3","N_p33_spray":"audio/N_p33_spray.mp3","I_p34":"audio/I_p34.mp3","I_p35":"audio/I_p35.mp3","N_p35_ed_shamsiya":"audio/N_p35_ed_shamsiya.mp3","N_p35_shamsiya":"audio/N_p35_shamsiya.mp3","N_p35_3awakeb":"audio/N_p35_3awakeb.mp3","N_p35_sa3a":"audio/N_p35_sa3a.mp3","N_p35_satl":"audio/N_p35_satl.mp3","N_p35_ed_satl":"audio/N_p35_ed_satl.mp3","N_p35_tarabeeza":"audio/N_p35_tarabeeza.mp3","N_p35_tarabeeza_batta":"audio/N_p35_tarabeeza_batta.mp3","I_p36":"audio/I_p36.mp3","N_p36_soof":"audio/N_p36_soof.mp3","N_p36_kharoof":"audio/N_p36_kharoof.mp3","N_p36_3asal":"audio/N_p36_3asal.mp3","N_p36_nahla":"audio/N_p36_nahla.mp3","N_p36_laban":"audio/N_p36_laban.mp3","N_p36_ba2ara":"audio/N_p36_ba2ara.mp3","N_p36_beid":"audio/N_p36_beid.mp3","N_p36_farkha":"audio/N_p36_farkha.mp3","I_p37":"audio/I_p37.mp3","I_p38":"audio/I_p38.mp3","I_p39":"audio/I_p39.mp3","I_p40":"audio/I_p40.mp3","p40_tofa7a":"audio/p40_tofa7a.mp3","p40_alam":"audio/p40_alam.mp3","p40_warda":"audio/p40_warda.mp3","p40_ebra":"audio/p40_ebra.mp3","p40_dabous":"audio/p40_dabous.mp3","p40_mesmar":"audio/p40_mesmar.mp3","p40_bloover":"audio/p40_bloover.mp3","p40_ais":"audio/p40_ais.mp3","p40_sekkeena":"audio/p40_sekkeena.mp3","p40_ma2as":"audio/p40_ma2as.mp3","I_p41":"audio/I_p41.mp3","I_p42":"audio/I_p42.mp3","I_p43":"audio/I_p43.mp3","p43_3egl":"audio/p43_3egl.mp3","p43_katkoot":"audio/p43_katkoot.mp3","p43_kharoof_soghayar":"audio/p43_kharoof_soghayar.mp3","p43_mohr":"audio/p43_mohr.mp3","p43_dagaga":"audio/p43_dagaga.mp3","p43_kharoof":"audio/p43_kharoof.mp3","p43_ba2ara":"audio/p43_ba2ara.mp3","p43_7osan":"audio/p43_7osan.mp3","I_p44":"audio/I_p44.mp3","I_p45":"audio/I_p45.mp3","p45_ais":"audio/p45_ais.mp3","p45_boutagaz":"audio/p45_boutagaz.mp3","p45_tallaga":"audio/p45_tallaga.mp3","p45_maya_talg":"audio/p45_maya_talg.mp3","p45_ais_3asaya":"audio/p45_ais_3asaya.mp3","p45_nar":"audio/p45_nar.mp3","I_p46":"audio/I_p46.mp3","p46_farhan":"audio/p46_farhan.mp3","p46_mabsout":"audio/p46_mabsout.mp3","p46_mish_mabsout":"audio/p46_mish_mabsout.mp3","p46_za3lan":"audio/p46_za3lan.mp3","I_p47":"audio/I_p47.mp3","I_p50":"audio/I_p50.mp3","p50_taweel":"audio/p50_taweel.mp3","p50_2oseer":"audio/p50_2oseer.mp3","I_p51":"audio/I_p51.mp3","I_p52":"audio/I_p52.mp3","I_p53":"audio/I_p53.mp3","p53_sha3r":"audio/p53_sha3r.mp3","p53_3ein":"audio/p53_3ein.mp3","p53_wedn":"audio/p53_wedn.mp3","p53_bo2":"audio/p53_bo2.mp3","I_p54":"audio/I_p54.mp3","p54_foo2":"audio/p54_foo2.mp3","p54_ta7t":"audio/p54_ta7t.mp3","p54_3ala":"audio/p54_3ala.mp3","I_p55":"audio/I_p55.mp3","p55_mahara":"audio/p55_mahara.mp3","I_p56":"audio/I_p56.mp3","I_p58":"audio/I_p58.mp3","I_h38":"audio/I_h38.mp3","I_h39":"audio/I_h39.mp3","p39_ebreeq":"audio/p39_ebreeq.mp3","p39_salla":"audio/p39_salla.mp3","p39_sa3a":"audio/p39_sa3a.mp3","h38_mersha":"audio/h38_mersha.mp3","I_p59":"audio/I_p59.mp3","I_p60":"audio/I_p60.mp3","I_p62":"audio/I_p62.mp3","I_p63":"audio/I_p63.mp3","I_p64":"audio/I_p64.mp3","far5a":"audio/far5a.mp3","batta":"audio/batta.mp3","I_p66a":"audio/I_p66a.mp3","I_p66b":"audio/I_p66b.mp3","I_p67a":"audio/I_p67a.mp3","I_p67b":"audio/I_p67b.mp3","I_p68a":"audio/I_p68a.mp3","I_p68b":"audio/I_p68b.mp3","I_p68c":"audio/I_p68c.mp3","I_p65":"audio/I_p65.mp3","I_p2":"audio/I_p2.mp3","I_p3":"audio/I_p3.mp3","I_p4":"audio/I_p4.mp3","I_p5":"audio/I_p5.mp3","I_p6":"audio/I_p6.mp3","I_p7":"audio/I_p7.mp3","I_p8":"audio/I_p8.mp3","I_p9":"audio/I_p9.mp3","I_p12":"audio/I_p12.mp3","I_p15":"audio/I_p15.mp3","I_p16":"audio/I_p16.mp3","I_p18":"audio/I_p18.mp3","I_p20":"audio/I_p20.mp3","I_p21":"audio/I_p21.mp3"};
+function playClip(id){ const src=CLIPS[id] || ((id.indexOf('N_')===0) ? CLIPS[id.slice(2)] : null); if(!src) return false;
+  try{ if(!AUD.el) AUD.el=new Audio(); AUD.el.src=src; AUD.el.currentTime=0; const p=AUD.el.play(); if(p&&p.catch)p.catch(function(){}); AUD.last=id; return true;}catch(e){return false;} }
+function sfxGood(){ tone(660,.09,'sine',.07); tone(880,.12,'sine',.07,.09); }
+function sfxWin(){ [523,659,784,1046].forEach(function(f,i){ tone(f,.14,'sine',.07,i*0.1); }); }
+function sfxNo(){ tone(300,.14,'triangle',.06); tone(240,.16,'triangle',.05,.1); }
+
+
+/* ---------- colouring: paint bucket inside the book's own outlines ---------- */
+const PALETTE=[['#e2574c','أحمر','ahmar'],['#3d7fd6','أزرق','azraq'],['#f2c14e','أصفر','asfar'],['#7fc45c','أخضر','akhdar'],['#e2914e','برتقالي','bortoqali'],['#9b6b4a','بني','bonni']];
+function initPaint(){
+  const p=page(); if(!p || p.kind!=='colour') return;
+  const im=ART[p.art]; if(!im || !im.complete || !im.naturalWidth) return;
+  const c=p.crop||{x:0,y:0,w:im.naturalWidth,h:im.naturalHeight};
+  const pc=document.createElement('canvas'); pc.width=c.w; pc.height=c.h;
+  const px=pc.getContext('2d');
+  px.drawImage(im,c.x,c.y,c.w,c.h,0,0,c.w,c.h);
+  st.paint={ c:pc, ctx:px, sel:0, zones:(p.zones||[]).map(function(){return false;}), items:null };
+}
+function lumAt(d,i){ return 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; }
+function floodFill(cx,cy,hex){
+  if(!st.paint) return false;
+  const c=st.paint.c, ctx=st.paint.ctx, w=c.width, h=c.height;
+  cx=Math.round(cx); cy=Math.round(cy);
+  if(cx<0||cy<0||cx>=w||cy>=h) return false;
+  const img=ctx.getImageData(0,0,w,h), d=img.data;
+  if(lumAt(d,(cy*w+cx)*4)<200) return false;      // tapped a line
+  const R=parseInt(hex.slice(1,3),16), G=parseInt(hex.slice(3,5),16), B=parseInt(hex.slice(5,7),16);
+  const seen=new Uint8Array(w*h), stack=[cy*w+cx];
+  let n=0;
+  while(stack.length){
+    const p=stack.pop();
+    if(seen[p]) continue;
+    seen[p]=1;
+    const i4=p*4;
+    if(lumAt(d,i4)<200) continue;                  // outline or already coloured
+    d[i4]=R; d[i4+1]=G; d[i4+2]=B; d[i4+3]=255; n++;
+    const x=p%w, y=(p-x)/w;
+    if(x>0) stack.push(p-1);
+    if(x<w-1) stack.push(p+1);
+    if(y>0) stack.push(p-w);
+    if(y<h-1) stack.push(p+w);
+  }
+  if(n<50) return false;
+  ctx.putImageData(img,0,0);
+  return true;
+}
+function paintZoneState(){
+  const p=page(); if(!st.paint||!p.zones) return;
+  const ctx=st.paint.ctx, w=st.paint.c.width;
+  const img=ctx.getImageData(0,0,st.paint.c.width,st.paint.c.height).data;
+  p.zones.forEach(function(z,i){
+    const i4=(Math.round(z.y)*w+Math.round(z.x))*4;
+    st.paint.zones[i]=lumAt(img,i4)<235;
+  });
+  if(st.paint.zones.every(Boolean) && !st.done){ st.done=true; sfxWin(); }
+}
+
+
+/* ---------- colour pages: find the enclosed white shapes to colour ---------- */
+function buildZones(){
+  const p=page(); if(!p || p.kind!=='colour' || !p.auto || !st.paint) return;
+  const c=st.paint.c, w=c.width, h=c.height, N=w*h;
+  const img=st.paint.ctx.getImageData(0,0,w,h).data;
+  const lab=new Int32Array(N); let nl=0;
+  const areas=[0], bx=[], by=[], bwid=[], bhei=[];
+  for(let y0=0;y0<h;y0++) for(let x0=0;x0<w;x0++){
+    const p0=y0*w+x0;
+    if(lab[p0]) continue;
+    if(lumAt(img,p0*4)<200){ lab[p0]=-1; continue; }
+    nl++; lab[p0]=nl;
+    const stack=[p0]; let n=0,minx=x0,maxx=x0,miny=y0,maxy=y0;
+    while(stack.length){
+      const q=stack.pop(); n++;
+      const x=q%w, y=(q-x)/w;
+      if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y;
+      if(x>0 && !lab[q-1] && lumAt(img,(q-1)*4)>=200){ lab[q-1]=nl; stack.push(q-1); }
+      if(x<w-1 && !lab[q+1] && lumAt(img,(q+1)*4)>=200){ lab[q+1]=nl; stack.push(q+1); }
+      if(y>0 && !lab[q-w] && lumAt(img,(q-w)*4)>=200){ lab[q-w]=nl; stack.push(q-w); }
+      if(y<h-1 && !lab[q+w] && lumAt(img,(q+w)*4)>=200){ lab[q+w]=nl; stack.push(q+w); }
+    }
+    areas[nl]=n; bx[nl]=minx; by[nl]=miny; bwid[nl]=maxx-minx+1; bhei[nl]=maxy-miny+1;
+  }
+  const zid=[0], zones=[];
+  for(let k=1;k<=nl;k++){
+    const n=areas[k], bw=bwid[k], bh=bhei[k], x= bx[k], y= by[k];
+    const touches = (x<=1 || y<=1 || x+bw>=w-1 || y+bh>=h-1);
+    const shapeOk = p.loose ? (n>=(p.minArea||300) && n<=400000)
+                            : (n<=300000 && Math.abs(bw-bh)<=Math.max(bw,bh)*0.8 && n > bw*bh*0.35);
+    if(!touches && n>=(p.minArea||150) && bw>=(p.minBox||14) && bh>=(p.minBox||14) && bw<=w-4 && bh<=h-4 && shapeOk){
+      zones.push({x:bx[k]+bw/2, y:by[k]+bh/2, area:n});
+      zid.push(k);
+    }
+  }
+  const ids=new Int32Array(N);
+  for(let i=0;i<N;i++){ const l=lab[i]; if(l>0){ const zi=zid.indexOf(l); if(zi>0) ids[i]=zi; } }
+  const ok = zones.map(function(z){
+    if(!p.pick) return true;
+    return p.pick.some(function(q){ return Math.hypot((q.x*w-z.x)/w, (q.y*h-z.y)/h) < (p.pickTol||0.12); });
+  });
+  p.zones = zones;
+  st.paint.ids = ids; st.paint.zid = zid; st.paint.ok = ok;
+  st.paint.zones = zones.map(function(){return false;});
+  if(DBG) console.log('zones', zones.length);
+}
+function itemAt(cx,cy){
+  const p=page(); if(!p || !p.items) return -1;
+  if(p.kind==='shapes'){
+    for(let i=0;i<p.items.length;i++){
+      const it=p.items[i];
+      if(it.poly){
+        const P=it.poly; let ax=0,ay=0;
+        P.forEach(function(q){ ax+=q[0]; ay+=q[1]; }); ax/=P.length; ay/=P.length;
+        const Q=P.map(function(q){ return [ax+(q[0]-ax)*1.12, ay+(q[1]-ay)*1.12]; });
+        let inside=false;
+        for(let a=0,b=Q.length-1;a<Q.length;b=a++){
+          if(((Q[a][1]>cy)!==(Q[b][1]>cy)) && (cx < (Q[b][0]-Q[a][0])*(cy-Q[a][1])/(Q[b][1]-Q[a][1])+Q[a][0])) inside=!inside;
+        }
+        if(inside) return i;
+      } else if(Math.hypot(cx-it.x, cy-it.y) < it.r*1.12) return i;
+    }
+    return -1;
+  }
+  for(let i=0;i<p.items.length;i++){ const it=p.items[i];
+    if(Math.hypot(cx-it.x, cy-it.y) < it.r) return i; }
+  return -1;
+}
+function fillItem(it, hex){
+  const p=page(), w=st.paint.c.width, h=st.paint.c.height, N=w*h;
+  const ctx=st.paint.ctx;
+  const img=ctx.getImageData(0,0,w,h), d=img.data;
+  const R=parseInt(hex.slice(1,3),16), G=parseInt(hex.slice(3,5),16), B=parseInt(hex.slice(5,7),16);
+  let any=false;
+  for(let zi=0; zi<p.zones.length; zi++){
+    const z=p.zones[zi];
+    if(st.paint.ok && !st.paint.ok[zi]) continue;
+    if(Math.hypot(z.x-it.x, z.y-it.y) > it.r*1.2) continue;
+    const id=zi+1;
+    for(let k=0;k<N;k++){ if(st.paint.ids[k]===id){ const j=k*4; d[j]=R; d[j+1]=G; d[j+2]=B; d[j+3]=255; } }
+    st.paint.zones[zi]=true;
+  if(p.zoneSay && p.zoneSay[zi] && !st.said[p.zoneSay[zi]]){ st.said[p.zoneSay[zi]]=1; playClip(p.zoneSay[zi]); } any=true;
+  }
+  if(any) ctx.putImageData(img,0,0);
+  return any;
+}
+function paintItemState(){
+  const p=page(); if(!p || !p.items || !st.paint) return;
+  if(!st.paint.items) st.paint.items=p.items.map(function(){return false;});
+  p.items.forEach(function(it,i){
+    if(!it.ok) return;
+    const inside=p.zones.every(function(z,zi){
+      if(st.paint.ok && !st.paint.ok[zi]) return true;
+      if(Math.hypot(z.x-it.x, z.y-it.y) > it.r*1.2) return true;
+      return st.paint.zones[zi];
+    });
+    st.paint.items[i]=inside;
+  });
+  const all=p.items.every(function(it,i){ return !it.ok || st.paint.items[i]; });
+  if(all && !st.done){ st.done=true; sfxWin(); }
+}
+
+function fillZoneAt(cx,cy,hex){
+  const p=page(); if(!p || !p.auto || !st.paint || !st.paint.ids) return false;
+  const w=st.paint.c.width, h=st.paint.c.height, N=w*h;
+  cx=Math.round(cx); cy=Math.round(cy);
+  if(cx<0||cy<0||cx>=w||cy>=h) return false;
+  const id=st.paint.ids[cy*w+cx];
+  if(!id) return false;
+  const zi=id-1;
+  if(st.paint.zones[zi]) return false;
+  if(p.zoneRule && p.zoneRule[zi] && p.zoneRule[zi]!==hex){ sfxNo(); return 'no'; }
+  if(st.paint.ok && !st.paint.ok[zi]) return 'no';
+  const ctx=st.paint.ctx;
+  const img=ctx.getImageData(0,0,w,h), d=img.data;
+  const R=parseInt(hex.slice(1,3),16), G=parseInt(hex.slice(3,5),16), B=parseInt(hex.slice(5,7),16);
+  for(let i=0;i<N;i++){ if(st.paint.ids[i]===id){ const j=i*4; d[j]=R; d[j+1]=G; d[j+2]=B; d[j+3]=255; } }
+  ctx.putImageData(img,0,0);
+  st.paint.zones[zi]=true;
+  const ok=st.paint.ok||st.paint.zones.map(function(){return true;});
+  let total=0, filled=0;
+  st.paint.zones.forEach(function(v,i){ if(!ok[i]) return; if(p.zoneRule && !p.zoneRule[i]) return; total++; if(v) filled++; });
+  const needN=p.needZones? Math.min(total, Math.round(p.needZones)) : total;
+  const all = filled>=needN;
+  if(all && !st.done){ st.done=true; sfxWin(); }
+  return true;
+}
+
+/* ---------- tracing: finger follows the book's dashed ink ---------- */
+function buildTrace(){
+  const p=page(); st.tr=null; st.trDone=false;
+  if(!p || (p.kind!=='trace' && !p.traceFirst)) return;
+  const im=ART[p.art]; if(!im || !im.naturalWidth) return;
+  const c=p.crop||{x:0,y:0,w:im.naturalWidth,h:im.naturalHeight};
+  const S=p.S||4, gw=Math.ceil(c.w/S), gh=Math.ceil(c.h/S);
+  const oc=document.createElement('canvas'); oc.width=gw; oc.height=gh;
+  const ox=oc.getContext('2d'); ox.drawImage(im, c.x,c.y,c.w,c.h, 0,0,gw,gh);
+  const px=ox.getImageData(0,0,gw,gh).data;
+  const box=p.box||{x:0,y:0,w:c.w,h:c.h};
+  const ink=new Uint8Array(gw*gh); let tot=0;
+  for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){
+    const sx=x*S+S/2, sy=y*S+S/2;
+    if(sx<box.x||sx>box.x+box.w||sy<box.y||sy>box.y+box.h) continue;
+    const i=y*gw+x;
+    if(p.skipOval){ const dx=(sx-p.skipOval.x)/p.skipOval.r, dy=(sy-p.skipOval.y)/p.skipOval.r;
+      if(dx*dx+dy*dy<1) continue; }
+    if(p.skipOvals){ let sk=false;
+      for(let k=0;k<p.skipOvals.length;k++){ const o=p.skipOvals[k];
+        const dx=(sx-o.x)/o.r, dy=(sy-o.y)/o.r; if(dx*dx+dy*dy<1){ sk=true; break; } }
+      if(sk) continue; }
+    const lum=px[i*4]*0.299+px[i*4+1]*0.587+px[i*4+2]*0.114;
+    if(lum<145){ ink[i]=1; tot++; }
+  }
+  const ov=document.createElement('canvas'); ov.width=gw; ov.height=gh;
+  const ovc=ov.getContext('2d'); const imgd=ovc.createImageData(gw,gh);
+  const bidx=new Int32Array(gw*gh); for(let i=0;i<bidx.length;i++) bidx[i]=-1;
+  let btot=[tot], bhit=[0];
+  if(p.grows && p.gcols){
+    let minx=1e9,miny=1e9,maxx=-1,maxy=-1;
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){ if(!ink[y*gw+x]) continue;
+      if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y; }
+    const bw=maxx-minx+1, bh=maxy-miny+1, nb=p.grows*p.gcols;
+    btot=[]; bhit=[]; for(let i=0;i<nb;i++){ btot.push(0); bhit.push(0); }
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){
+      if(!ink[y*gw+x]) continue;
+      let col=Math.floor((x-minx)/bw*p.gcols); if(col<0)col=0; if(col>=p.gcols)col=p.gcols-1;
+      let row=Math.floor((y-miny)/bh*p.grows); if(row<0)row=0; if(row>=p.grows)row=p.grows-1;
+      const b=row*p.gcols+col; bidx[y*gw+x]=b; btot[b]++;
+    }
+  } else if(p.bands){
+    const nb=p.bands.length;
+    btot=[]; bhit=[]; for(let i=0;i<nb;i++){ btot.push(0); bhit.push(0); }
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){
+      if(!ink[y*gw+x]) continue;
+      const yf=(y*S+S/2)/c.h; let b=-1;
+      for(let i=0;i<nb;i++){ if(yf>=p.bands[i][0] && yf<=p.bands[i][1]){ b=i; break; } }
+      if(b<0){ ink[y*gw+x]=0; tot--; continue; }
+      bidx[y*gw+x]=b; btot[b]++;
+    }
+  } else {
+    for(let i=0;i<ink.length;i++) if(ink[i]) bidx[i]=0;
+  }
+  st.tr={ink:ink, cov:new Uint8Array(gw*gh), gw:gw, gh:gh, S:S, tot:tot, hit:0, ov:ov, ovc:ovc, imgd:imgd, prog:0,
+         bidx:bidx, btot:btot, bhit:bhit};
+  st.touched=false; st.hintT=0;
+  if(!p.noHint) (function(){
+    const bd=p.bands?p.bands[0]:null;
+    const y0=bd?Math.floor(bd[0]*c.h/S):0, y1=bd?Math.ceil(bd[1]*c.h/S):gh;
+    const pts=[];
+    for(let x=0;x<gw;x++){ let sy=0,n=0;
+      for(let y=y0;y<y1;y++){ if(ink[y*gw+x]){ sy+=y; n++; } }
+      if(n) pts.push({x:x, y:sy/n});
+    }
+    const keep=Math.max(6, Math.round(pts.length*0.32));
+    st.tr.hint=pts.slice(0,keep);
+  })();
+  if(p.ovals){
+    st.tr.ovals=p.ovals.map(function(o){ return {x:o.x,y:o.y,rx:o.rx,ry:o.ry,bins:new Uint8Array(16),n:0}; });
+    st.tr.hint=[];
+  }
+}
+function traceAt(sx,sy){
+  const t=st.tr; if(!t) return; const p=page();
+  const cx=Math.floor(sx/t.S), cy=Math.floor(sy/t.S);
+  const R=(p.ovals?6:Math.max(3,Math.round(18/(t.S||4)))); let gained=0; const d=t.imgd.data;
+  for(let dy=-R;dy<=R;dy++) for(let dx=-R;dx<=R;dx++){
+    if(dx*dx+dy*dy>R*R) continue;
+    const x=cx+dx, y=cy+dy;
+    if(x<0||y<0||x>=t.gw||y>=t.gh) continue;
+    const i=y*t.gw+x;
+    if(t.ink[i] && !t.cov[i]){ t.cov[i]=1; t.hit++; gained++; st.touched=true;
+      const b=t.bidx[i]; if(b>=0) t.bhit[b]++;
+      for(let ny=-1;ny<=1;ny++) for(let nx=-1;nx<=1;nx++){
+        const xx=x+nx, yy=y+ny;
+        if(xx<0||yy<0||xx>=t.gw||yy>=t.gh) continue;
+        const j=(yy*t.gw+xx)*4;
+        d[j]=127; d[j+1]=196; d[j+2]=92; d[j+3]=255;
+      } }
+  }
+  if(gained) t.ovc.putImageData(t.imgd,0,0);
+  let doneNow=false;
+  if(p.ovals && t.ovals){
+    for(let k=0;k<t.ovals.length;k++){
+      const o=t.ovals[k];
+      const dx=(sx-o.x)/o.rx, dy=(sy-o.y)/o.ry, rr=Math.sqrt(dx*dx+dy*dy);
+      if(rr>0.55 && rr<1.55){
+        const a=Math.atan2(dy,dx);
+        const b=Math.floor((a+Math.PI)/(2*Math.PI)*16)%16;
+        if(!o.bins[b]){ o.bins[b]=1; o.n++; }
+      }
+    }
+    let full=0;
+    for(let k=0;k<t.ovals.length;k++) if(t.ovals[k].n>=12) full++;
+    const want=(p.minOvals||3);
+    t.passed=full; t.prog=Math.min(1, full/want);
+    doneNow = full>=want;
+  } else {
+    let worst=1, passed=0;
+    const needF=(p.need||0.8);
+    for(let b=0;b<t.btot.length;b++){ if(!t.btot[b]) continue; const f=t.bhit[b]/t.btot[b]; if(f<needF) {} if(f<worst) worst=f; if(f>=needF) passed++; }
+    t.passed=passed;
+    t.prog = p.minCells ? passed : worst;
+    doneNow = p.minCells ? (passed>=p.minCells) : (worst>=needF);
+  }
+  if(doneNow && !st.done){
+    if(p.traceFirst && !st.trDone){ st.trDone=true; sfxWin(); return; }
+    st.done=true; sfxWin(); if(p.doneClip && !playClip(p.doneClip)){} }
+}
+
+/* ---- pages: one entry per booklet page ---- */
+const PAGES=[
+ { id:'p58', kind:'colour', art:'p58', crop:{x:0,y:0,w:760,h:1075},
+   ask:'( كبير – صغير ) لون الشكل الكبير باللون البرتقالي والشكل الصغير باللون الأصفر.',
+   hint:'لوّن الكبير بالبرتقالي، والصغير بالأصفر',
+   say:'I_p58', auto:true, loose:true, minArea:60, minBox:6,
+   palette:[['#ef8f3c','برتقالي','bortoqali'],['#f2c14e','أصفر','asfar']],
+   items:[
+     {n:'سمكة كبيرة', ok:1, want:'bortoqali', x:205,y:285,r:150},
+     {n:'سمكة صغيرة', ok:1, want:'asfar', x:497,y:295,r:93},
+     {n:'عربية صغيرة', ok:1, want:'asfar', x:204,y:520,r:74},
+     {n:'عربية كبيرة', ok:1, want:'bortoqali', x:519,y:540,r:156},
+     {n:'كورة كبيرة', ok:1, want:'bortoqali', x:219,y:755,r:101},
+     {n:'كورة صغيرة', ok:1, want:'asfar', x:489,y:784,r:51} ] },
+ { id:'p59', ord:58.5, kind:'match', art:'p59', crop:{x:0,y:0,w:760,h:821}, rel:true,
+   ask:'صل الفاكهة بنصفها الآخر.',
+   hint:'صِل كل فاكهة بنصها التاني',
+   say:'I_p59',
+   items:[            {n:'تفاحة', k:'toffaha', x:0.168008,y:0.143529, rx:0.058686, ry:0.098824, pair:1, side:'L'},
+           {n:'تفاحة', k:'toffaha', x:0.845339,y:0.390196, rx:0.044492, ry:0.092941, pair:1, side:'R'},
+           {n:'أناناس', k:'ananas', x:0.180720,y:0.401765, rx:0.040890, ry:0.135098, pair:2, side:'L'},
+           {n:'أناناس', k:'', x:0.845551,y:0.133137, rx:0.044703, ry:0.137059, pair:2, side:'R'},
+           {n:'موز', k:'moz', x:0.175212,y:0.646471, rx:0.051907, ry:0.078627, pair:3, side:'L'},
+           {n:'موز', k:'', x:0.834746,y:0.839020, rx:0.033898, ry:0.109608, pair:3, side:'R'},
+           {n:'فراولة', k:'farawla', x:0.181568,y:0.832549, rx:0.044280, ry:0.103137, pair:4, side:'L'},
+           {n:'فراولة', k:'', x:0.847458,y:0.606471, rx:0.046610, ry:0.089216, pair:4, side:'R'} ] },
+ { id:'p60', ord:59.5, kind:'tap', art:'p60', crop:{x:0,y:0,w:760,h:420}, softWrong:true,
+   ask:'دوس على الشكل المختلف في كل سطر.',
+   hint:'في كل سطر شكل مش زي التانيين، دوس عليه.',
+   say:'I_p60',
+   items:[            {n:'طيارة', k:'', x:104.2,y:88.6, r:85, ok:0},
+           {n:'طيارة', k:'', x:292.3,y:88.6, r:85, ok:0},
+           {n:'طيارة', k:'', x:480.6,y:88.6, r:85, ok:0},
+           {n:'طيارة', k:'', x:666.0,y:86.7, r:78, ok:1},
+           {n:'جورب', k:'', x:100.0,y:318.3, r:78, ok:0},
+           {n:'جورب', k:'', x:283.1,y:306.5, r:78, ok:1},
+           {n:'جورب', k:'', x:471.0,y:305.8, r:78, ok:0},
+           {n:'جورب', k:'', x:666.0,y:305.8, r:78, ok:0} ] },
+ { id:'p61', ord:60.5, kind:'colour', art:'p61', crop:{x:0,y:0,w:760,h:927},
+   ask:'لون الصورة.',
+   hint:'اختار لون ودوس جوه الصورة',
+   say:'I_p38',
+   auto:true, loose:true, needZones:12 },
+ { id:'p62', ord:61.5, kind:'match', art:'p62', crop:{x:0,y:0,w:760,h:783}, rel:true,
+   ask:'صل الصورة بظلها.', say:'I_p62',
+   hint:'صِل كل صورة بالظل بتاعها',
+   items:[            {n:'مصباح', k:'', x:0.231356,y:0.136626, rx:0.065678, ry:0.072840, pair:1, side:'L'},
+           {n:'مصباح', k:'', x:0.761864,y:0.847531, rx:0.065254, ry:0.094444, pair:1, side:'R'},
+           {n:'طفل', k:'', x:0.231780,y:0.331070, rx:0.063136, ry:0.085802, pair:2, side:'L'},
+           {n:'طفل', k:'', x:0.761441,y:0.143004, rx:0.063136, ry:0.082922, pair:2, side:'R'},
+           {n:'كوباية عصير', k:'', x:0.231780,y:0.530453, rx:0.045763, ry:0.085185, pair:3, side:'L'},
+           {n:'كوباية عصير', k:'', x:0.761229,y:0.674691, rx:0.045551, ry:0.077984, pair:3, side:'R'},
+           {n:'شمس', k:'', x:0.231780,y:0.705761, rx:0.069068, ry:0.062140, pair:4, side:'L'},
+           {n:'شمس', k:'', x:0.762288,y:0.503086, rx:0.068220, ry:0.061523, pair:4, side:'R'},
+           {n:'سلحفاة', k:'', x:0.232203,y:0.876132, rx:0.067373, ry:0.071193, pair:5, side:'L'},
+           {n:'سلحفاة', k:'', x:0.761653,y:0.337654, rx:0.067585, ry:0.070988, pair:5, side:'R'} ] },
+ { id:'p63', ord:62.5, kind:'match', art:'p63', crop:{x:0,y:0,w:760,h:625}, rel:true,
+   ask:'صل اللابس للبنت في مكانه المناسب.', say:'I_p63',
+   hint:'صِل كل حاجة لبس بمكانها على البنت',
+   items:[            {n:'قبعة', k:'qobea', x:0.207415,y:0.175773, rx:0.071822, ry:0.055670, pair:1, side:'L'},
+           {n:'', k:'', x:0.505508,y:0.288660, rx:0.022, ry:0.022, pair:1, side:'R'},
+           {n:'كوفية', k:'', x:0.784322,y:0.147423, rx:0.080932, ry:0.094330, pair:2, side:'L'},
+           {n:'', k:'', x:0.505508,y:0.359794, rx:0.022, ry:0.022, pair:2, side:'R'},
+           {n:'بلوزة', k:'', x:0.215890,y:0.516753, rx:0.080297, ry:0.080670, pair:3, side:'L'},
+           {n:'', k:'', x:0.505508,y:0.484536, rx:0.022, ry:0.022, pair:3, side:'R'},
+           {n:'جيبة', k:'', x:0.787076,y:0.522423, rx:0.092161, ry:0.090464, pair:4, side:'L'},
+           {n:'', k:'', x:0.505508,y:0.634021, rx:0.022, ry:0.022, pair:4, side:'R'},
+           {n:'جزمة', k:'gazma', x:0.220127,y:0.878351, rx:0.084534, ry:0.048969, pair:5, side:'L'},
+           {n:'', k:'', x:0.505508,y:0.932990, rx:0.022, ry:0.022, pair:5, side:'R'},
+           {n:'جوانتي', k:'', x:0.792373,y:0.861856, rx:0.074153, ry:0.086082, pair:6, side:'L'},
+           {n:'', k:'', x:0.652542,y:0.597938, rx:0.022, ry:0.022, pair:6, side:'R'} ] },
+ { id:'p64', ord:63.5, kind:'match', art:'p64', crop:{x:0,y:0,w:760,h:757}, rel:true,
+   ask:'صل الرجل المناسبة لكل حيوان.', say:'I_p64',
+   hint:'صِل كل حيوان برجله',
+   items:[            {n:'حصان', k:'hasan', word:'N_hasan', x:0.273718,y:0.118026, rx:0.174573, ry:0.104721, pair:1, side:'L'},
+           {n:'', k:'', word:'N_hasan', x:0.793590,y:0.836052, rx:0.105556, ry:0.102146, pair:1, side:'R'},
+           {n:'فرخة', word:'far5a', x:0.272222,y:0.357511, rx:0.176068, ry:0.107296, pair:2, side:'L'},
+           {n:'', k:'', word:'far5a', x:0.794872,y:0.597639, rx:0.106838, ry:0.105365, pair:2, side:'R'},
+           {n:'كلب', k:'kalb', word:'N_kalb', x:0.270299,y:0.595923, rx:0.176282, ry:0.104506, pair:3, side:'L'},
+           {n:'', k:'', word:'N_kalb', x:0.797009,y:0.361588, rx:0.106838, ry:0.105794, pair:3, side:'R'},
+           {n:'بطة', word:'batta', x:0.268803,y:0.835408, rx:0.174786, ry:0.101502, pair:4, side:'L'},
+           {n:'', k:'', word:'batta', x:0.799573,y:0.121674, rx:0.106838, ry:0.101073, pair:4, side:'R'} ] },
+ { id:'p65', ord:64.5, kind:'colour', art:'p65', crop:{x:0,y:0,w:760,h:770},
+   ask:'لوّن.', say:'I_p65',
+   hint:'اختار لون ودوس جوه الصورة',
+   auto:true, loose:true, needZones:9 },
+ { id:'p66', ord:65.5, kind:'tap', art:'p66', crop:{x:0,y:0,w:760,h:1054},
+   ask:'دوس على الدواير.', say:'I_p66a',
+   hint:'دوس على الشكل اللي أقولك عليه.',
+   then:[ {colour:'#5fae3f', idx:[1,4,7], ask:'دوس على الدواير.', clip:'I_p66a'},
+           {colour:'#3d7fd6', idx:[2,5,8], ask:'دوس على المثلثات.', clip:'I_p66b'} ],
+   items:[            {n:'مربع', k:'', x:185.5, y:125.5, r:95},
+           {n:'دايرة', k:'', x:398.5, y:125.5, r:90},
+           {n:'مثلث', k:'', x:611, y:114, r:92},
+           {n:'مربع', k:'', x:185.5, y:326, r:95},
+           {n:'دايرة', k:'', x:398.5, y:326, r:90},
+           {n:'مثلث', k:'', x:611.5, y:314.5, r:92},
+           {n:'مربع', k:'', x:185.5, y:526.5, r:95},
+           {n:'دايرة', k:'', x:398.5, y:526.5, r:90},
+           {n:'مثلث', k:'', x:611.5, y:515.5, r:92},
+           {n:'نجمة', k:'', x:110, y:701, r:34},
+           {n:'نجمة', k:'', x:197.5, y:701, r:34},
+           {n:'نجمة', k:'', x:109.5, y:801, r:34},
+           {n:'نجمة', k:'', x:197.5, y:801, r:34},
+           {n:'قمر', k:'', x:326.5, y:747, r:58},
+           {n:'شمس', k:'', x:485, y:730.5, r:70},
+           {n:'عصفورة', k:'', x:667.5, y:710.5, r:45},
+           {n:'عصفورة', k:'', x:670, y:809, r:45},
+           {n:'زرار', k:'', x:133.5, y:899, r:40},
+           {n:'زرار', k:'', x:271.5, y:899, r:40},
+           {n:'زرار', k:'', x:409, y:899, r:40},
+           {n:'زرار', k:'', x:547, y:899, r:40},
+           {n:'زرار', k:'', x:685, y:899, r:40} ] },
+ { id:'p67', ord:66.5, kind:'tap', art:'p67', crop:{x:0,y:0,w:760,h:1124},
+   ask:'دوس على الودنين اللي زي بعض.', say:'I_p67a',
+   hint:'دوس على الشكل اللي أقولك عليه.',
+   then:[ {colour:'#5fae3f', idx:[9,10], ask:'دوس على الودنين اللي زي بعض.', clip:'I_p67a'},
+           {colour:'#3d7fd6', idx:[11,12], ask:'دوس على العينين اللي زي بعض.', clip:'I_p67b'} ],
+   items:[            {n:'وش', k:'', x:191, y:145.5, r:95},
+           {n:'وش', k:'', x:422.5, y:143.5, r:98},
+           {n:'سمكة', k:'', x:664, y:146.5, r:62},
+           {n:'وش', k:'', x:191, y:380, r:98},
+           {n:'وش', k:'', x:428, y:383.5, r:98},
+           {n:'سمكة', k:'', x:667.5, y:343.5, r:75},
+           {n:'سمكة', k:'', x:158, y:615.5, r:85},
+           {n:'سمكة', k:'', x:371, y:650, r:85},
+           {n:'سمكة', k:'', x:628.5, y:610.5, r:95},
+           {n:'ودن', k:'', x:142, y:915, r:58},
+           {n:'ودن', k:'', x:342, y:915, r:58},
+           {n:'عين', k:'', x:487, y:918, r:60},
+           {n:'عين', k:'', x:664, y:918, r:60} ] },
+ { id:'p68', ord:67.5, kind:'tap', art:'p68', crop:{x:0,y:0,w:760,h:1124},
+   ask:'دوس على كل المربعات.', say:'I_p68a',
+   hint:'دوس على الشكل اللي أقولك عليه.',
+   then:[ {colour:'#5fae3f', idx:[1,4,7,10,13], ask:'دوس على كل المربعات.', clip:'I_p68a'},
+           {colour:'#3d7fd6', idx:[2,5,8,11,14], ask:'دوس على كل الدواير.', clip:'I_p68b'},
+           {colour:'#e2914e', idx:[0,3,6,9,12], ask:'دوس على كل المثلثات.', clip:'I_p68c'} ],
+   items:[            {n:'مثلث', k:'', x:442.5, y:101.5, r:48},
+           {n:'مربع', k:'', x:573.5, y:113, r:45},
+           {n:'دايرة', k:'', x:699, y:120, r:45},
+           {n:'مثلث', k:'', x:442.5, y:228, r:48},
+           {n:'مربع', k:'', x:573.5, y:226.5, r:45},
+           {n:'دايرة', k:'', x:699, y:233, r:45},
+           {n:'مثلث', k:'', x:442.5, y:365.5, r:48},
+           {n:'مربع', k:'', x:574, y:377, r:45},
+           {n:'دايرة', k:'', x:699, y:370.5, r:45},
+           {n:'مثلث', k:'', x:442.5, y:491, r:48},
+           {n:'مربع', k:'', x:573.5, y:490, r:45},
+           {n:'دايرة', k:'', x:699, y:496.5, r:45},
+           {n:'مثلث', k:'', x:442.5, y:642, r:48},
+           {n:'مربع', k:'', x:573.5, y:653.5, r:45},
+           {n:'دايرة', k:'', x:699, y:634.5, r:45} ] },
+ { id:'h38', ord:37.1, kind:'match', art:'q38', crop:{x:0,y:0,w:760,h:965}, rel:true,
+   say:'I_h38',
+   ask:'صل كل شخص بالأداة التي يريدها.',
+   hint:'صِل كل شخص بالأداة اللي يريدها',
+   items:[            {n:'كتاب', k:'kitab', x:0.250000,y:0.212436, rx:0.125000, ry:0.064249, pair:1, side:'L'},
+           {n:'بنت الكتب', k:'', x:0.743421,y:0.606218, rx:0.092105, ry:0.082902, pair:1, side:'R'},
+           {n:'شامبو', k:'p33_shampoo', x:0.230263,y:0.414508, rx:0.098684, ry:0.095337, pair:2, side:'L'},
+           {n:'بنت بتنضف سنانها', k:'', x:0.743421,y:0.217617, rx:0.102632, ry:0.074611, pair:2, side:'R'},
+           {n:'مقص', k:'p40_ma2as', x:0.223684,y:0.618653, rx:0.089474, ry:0.067358, pair:3, side:'L'},
+           {n:'ولد الحلاقة', k:'', x:0.756579,y:0.792746, rx:0.098684, ry:0.084974, pair:3, side:'R'},
+           {n:'مرشّة', k:'h38_mersha', x:0.256579,y:0.797927, rx:0.089474, ry:0.080829, pair:4, side:'L'},
+           {n:'بنت الزرع', k:'', x:0.743421,y:0.409326, rx:0.115789, ry:0.091192, pair:4, side:'R'} ] },
+ { id:'h39', ord:37.2, kind:'match', art:'q39', crop:{x:0,y:0,w:760,h:965}, rel:true,
+   say:'I_h39',
+   ask:'صل الصورة بالجزء المفقود منها.',
+   hint:'صِل كل صورة بالجزء اللي ناقص منها',
+   items:[            {n:'بوز الإبريق', k:'', x:0.197368,y:0.165803, rx:0.105263, ry:0.077720, pair:1, side:'L'},
+           {n:'إبريق', k:'p39_ebreeq', x:0.756579,y:0.388601, rx:0.144737, ry:0.098446, pair:1, side:'R'},
+           {n:'نصل المقص', k:'', x:0.217105,y:0.347150, rx:0.118421, ry:0.056995, pair:2, side:'L'},
+           {n:'مقص', k:'p40_ma2as', x:0.763158,y:0.575130, rx:0.111842, ry:0.067358, pair:2, side:'R'},
+           {n:'غطا السلة', k:'', x:0.223684,y:0.528497, rx:0.125000, ry:0.062176, pair:3, side:'L'},
+           {n:'سلة', k:'p39_salla', x:0.769737,y:0.730570, rx:0.105263, ry:0.072539, pair:3, side:'R'},
+           {n:'سير الساعة', k:'', x:0.217105,y:0.730570, rx:0.092105, ry:0.067358, pair:4, side:'L'},
+           {n:'ساعة', k:'p39_sa3a', x:0.778947,y:0.188601, rx:0.111842, ry:0.093264, pair:4, side:'R'} ] },
+ { id:'p2', kind:'tap', art:'p2', crop:{x:0,y:70,w:760,h:1010},
+   ask:'حوط ما يريده الخباز لصنع الخبز اللذيذ.',
+   items:[
+     {n:'طحين', k:'taheen',   x:110,y:345,r:72, ok:1},
+     {n:'زبدة', k:'zubda',   x:628,y:172,r:68, ok:1},
+     {n:'نرد', k:'nard',    x:624,y:396,r:58, ok:0},
+     {n:'حليب', k:'haleeb',   x:620,y:546,r:62, ok:1},
+     {n:'مفتاح', k:'meftah',  x:130,y:550,r:58, ok:0},
+     {n:'نشّابة', k:'nashshaba', x:156,y:696,r:78, ok:1},
+     {n:'بيض', k:'beid',    x:380,y:756,r:74, ok:1},
+     {n:'مسمار', k:'mismar',  x:580,y:696,r:62, ok:0}
+   ] },
+ { id:'p3', kind:'match', art:'p3', crop:{x:0,y:0,w:760,h:1020},
+   ask:'صِل كل جزء من الجسم بالأداة بتاعته.',
+   items:[
+     {n:'عين',      k:'ein',      x:75, y:40,  r:58, side:'L', pair:0},
+     {n:'ظُفر',     k:'zofr',     x:110,y:215, r:58, side:'L', pair:1},
+     {n:'أسنان',    k:'asnan',    x:105,y:430, r:58, side:'L', pair:2},
+     {n:'شعر',      k:'shaar',    x:130,y:635, r:58, side:'L', pair:3},
+     {n:'نظارة',    k:'naddara',  x:640,y:60,  r:58, side:'R', pair:0},
+     {n:'قصافة',    k:'qassafa',  x:630,y:235, r:58, side:'R', pair:1},
+     {n:'فرشاة سنان',k:'furshet', x:610,y:450, r:58, side:'R', pair:2},
+     {n:'فرشاة',    k:'fursha',   x:610,y:650, r:58, side:'R', pair:3}
+   ] },
+ { id:'p4', kind:'colour', art:'p4', crop:{x:0,y:0,w:760,h:1000},
+   ask:'لوّن الشجرة.',
+   zones:[ {n:'ورق', k:'waraq', x:300,y:150}, {n:'جذع', k:'gid', x:350,y:520}, {n:'أرض', k:'ard', x:370,y:690} ] },
+ { id:'p11', kind:'trace', art:'p11', crop:{x:0,y:0,w:580,h:716},
+   ask:'امشي بصبعك على الأشكال المتقطعة.',
+   hint:'امشي على الخطوط المتقطعة',
+   box:{x:0,y:0,w:580,h:558}, grows:3, gcols:3 },
+ { id:'p12', kind:'match', art:'p12', crop:{x:0,y:0,w:618,h:841}, rel:true,
+   ask:'صل وسيلة المواصلات بالمكان المناسب لها.',
+   hint:'صِل كل حاجة بمكانها',
+   items:[ {n:'سحاب', k:'sahab',  x:0.30,y:0.185, r:0.15, pair:1, side:'L'},
+           {n:'طيران',k:'tayyara', x:0.86,y:0.475, r:0.13, pair:1, side:'R'},
+           {n:'بحر',  k:'bahr',   x:0.17,y:0.455, r:0.14, pair:2, side:'L'},
+           {n:'مركب', k:'markab', x:0.87,y:0.215, r:0.13, pair:2, side:'R'},
+           {n:'قضبان',k:'qodban', x:0.15,y:0.615, r:0.12, pair:3, side:'L'},
+           {n:'قطر',  k:'qitar',  x:0.87,y:0.845, r:0.13, pair:3, side:'R'},
+           {n:'طريق', k:'tariq',  x:0.25,y:0.845, r:0.13, pair:4, side:'L'},
+           {n:'عربية',k:'arabiyya',x:0.87,y:0.625, r:0.12, pair:4, side:'R'} ] },
+ { id:'p14', kind:'paper', art:'p14', crop:{x:0,y:0,w:661,h:450},
+   ask:'الصق أو ارسم ما تراه في السماء ليلا ونهارا حسب الصورة المناسبة.',
+   hint:'دى صفحة كراسة · هات القصاصات والألوان',
+   say:'I_p14' },
+ { id:'p18', kind:'tap', art:'p18', crop:{x:0,y:0,w:619,h:850}, rel:true,
+   ask:'حوط ما هو خطير.',
+   hint:'دوس على اللي بيضر',
+   items:[ {n:'شمس',  k:'shams',  x:0.184,y:0.168, r:0.140, ok:0},
+           {n:'مكواة',k:'makwa',  x:0.498,y:0.196, r:0.150, ok:1},
+           {n:'دب',   k:'dobb',   x:0.821,y:0.198, r:0.145, ok:0},
+           {n:'كبريت',k:'kibrit', x:0.204,y:0.505, r:0.120, ok:1},
+           {n:'شراب', k:'sharrab',x:0.526,y:0.479, r:0.120, ok:0},
+           {n:'تورش', k:'torsh',  x:0.799,y:0.521, r:0.130, ok:0},
+           {n:'نار',  k:'nar',    x:0.169,y:0.799, r:0.140, ok:1},
+           {n:'طبق', k:'',     x:0.518,y:0.717, r:0.110, ok:0},
+           {n:'شمعة', k:'shamaa',x:0.815,y:0.775, r:0.110, ok:1} ] },
+ { id:'p19', kind:'trace', art:'p19', S:4,
+   ask:'صل الحشرة للزهرة.',
+   hint:'امشي بصبعك على الخط المتقطع',
+   box:{x:193,y:141,w:639,h:1130},
+   bands:[[0.111,0.218],[0.285,0.427],[0.503,0.658],[0.729,0.890]],
+   need:0.6 },
+ { id:'p24', kind:'tap', art:'p24', crop:{x:0,y:0,w:619,h:850}, rel:true,
+   ask:'لماذا وسيم حزين؟ حوط إجابتك.',
+   hint:'حوط اللي بيزعّل وسيم',
+   items:[ {n:'كرة', k:'', ck:'p24_kora', x:0.220,y:0.254, r:0.100, ok:0},
+           {n:'إيده اتلسعت', k:'', ck:'p24_eid', x:0.599,y:0.207, r:0.115, ok:1},
+           {n:'دبدوب', k:'', ck:'p24_dabdoub', x:0.170,y:0.574, r:0.110, ok:0},
+           {n:'حفلة', k:'', ck:'p24_hafla', x:0.812,y:0.449, r:0.145, ok:0},
+           {n:'وقع من العجلة', k:'', ck:'p24_wi2i3', x:0.426,y:0.801, r:0.160, ok:1},
+           {n:'نحلة', k:'', ck:'p24_nahla', x:0.837,y:0.777, r:0.130, ok:1} ] },
+ { id:'p41', kind:'colour', art:'p41', crop:{x:0,y:0,w:525,h:605}, S:3,
+   ask:'خطط ولون.',
+   hint:'امشي بصبعك على النقاط، وبعدين لون الشمس',
+   say:'I_p41',
+   traceFirst:true, box:{x:0,y:0,w:525,h:605}, need:0.75, skipOval:{x:263,y:304,r:152},
+   auto:true, needZones:1 },
+ { id:'p46', kind:'paste', art:'p46', crop:{x:0,y:0,w:760,h:1024}, rel:true,
+   ask:'الصق التعابير المطابقة لكل وجه. من صفحة القصاصات.',
+   hint:'دوس على وش، وبعدين دوس على دايرة فاضية',
+   say:'I_p46', skip:true,
+   items:[            {role:'face', k:'p46_farhan', x:0.694539,y:0.179812, r:0.124330, sx:430.52,sy:86.84,sw:194.65,sh:194.65},
+           {role:'face', k:'p46_mabsout', x:0.693564,y:0.380246, r:0.133106, sx:422.91,sy:285.25,sw:208.39,sh:208.39},
+           {role:'face', k:'p46_mish_mabsout', x:0.693320,y:0.597142, r:0.132618, sx:423.11,sy:507.78,sw:207.63,sh:207.63},
+           {role:'face', k:'p46_za3lan', x:0.703803,y:0.818560, r:0.130180, sx:432.99,sy:736.47,sw:203.81,sh:203.81},
+           {role:'slot', k:'', x:0.263042,y:0.183430, r:0.131789},
+           {role:'slot', k:'', x:0.262799,y:0.393813, r:0.135407},
+           {role:'slot', k:'', x:0.262799,y:0.604378, r:0.135407},
+           {role:'slot', k:'', x:0.262555,y:0.814399, r:0.135407} ] },
+ { id:'p47', kind:'colour', art:'p47', crop:{x:0,y:0,w:760,h:1056}, S:3,
+   ask:'خطط. لون.',
+   hint:'امشي بصبعك على الخطوط المتقطعة، وبعدين لون البيت',
+   say:'I_p47',
+   traceFirst:true, box:{x:0,y:0,w:760,h:1056}, need:0.75,
+   ovals:[{x:358,y:468,rx:88,ry:64}, {x:358,y:468,rx:69,ry:50}, {x:201.5,y:661,rx:66.5,ry:64}, {x:201.5,y:661,rx:52,ry:50}, {x:530.5,y:653,rx:63.5,ry:61}, {x:530.5,y:653,rx:49.5,ry:48}, {x:190,y:872,rx:80,ry:28}, {x:534,y:872,rx:80,ry:28}], minOvals:8,
+   auto:true, needZones:2 },
+ { id:'p50', kind:'tap', art:'p50', crop:{x:0,y:0,w:760,h:1072}, rel:true,
+   ask:'( طويل – قصير ) لون القصير باللون الأصفر والطويل باللون الأخضر.',
+   hint:'لَوِّن القصير بالأصفر، والطويل بالأخضر.',
+   say:'I_p50', colourRule:true,
+   palette:[['#f2c14e','أصفر','asfar'],['#7fc45c','أخضر','akhdar']],
+   items:[
+     {n:'مسطرة طويلة', want:'akhdar', word:'p50_taweel', x:0.2500,y:0.2873, rx:0.1842, ry:0.0474},
+     {n:'مسطرة قصيرة', want:'asfar',  word:'p50_2oseer', x:0.2461,y:0.4207, rx:0.1276, ry:0.0342},
+     {n:'ثعبان طويل',  want:'akhdar', word:'p50_taweel', x:0.7368,y:0.2537, rx:0.2105, ry:0.1026},
+     {n:'ثعبان قصير',  want:'asfar',  word:'p50_2oseer', x:0.7592,y:0.4263, rx:0.1474, ry:0.0816},
+     {n:'قلم قصير',    want:'asfar',  word:'p50_2oseer', x:0.2342,y:0.6082, rx:0.1395, ry:0.0368},
+     {n:'قلم طويل',    want:'akhdar', word:'p50_taweel', x:0.2368,y:0.7416, rx:0.1974, ry:0.0461},
+     {n:'خرز طويل',    want:'akhdar', word:'p50_taweel', x:0.7395,y:0.6269, rx:0.2197, ry:0.0289},
+     {n:'خرز قصير',    want:'asfar',  word:'p50_2oseer', x:0.7566,y:0.7155, rx:0.0987, ry:0.0289} ] },
+ { id:'p51', kind:'colour', art:'p51', crop:{x:0,y:0,w:760,h:1078}, S:3,
+   ask:'ليصنع ظلِّل دوائر على حبات العنب وليكن بلون العنب المفضل لديه ( الأصفر ، البنفسجي ) باستخدام أعواد تنظيف الأذن بعد أن يضع طرف العود القطني في معجون الألوان.',
+   hint:'ظلِّل حبات العنب بلونك المفضل',
+   say:'I_p51',
+   auto:true, needZones:20, pickTol:0.03,
+   pick:[{x:0.4066,y:0.2607},{x:0.4829,y:0.2699},{x:0.3013,y:0.2727},{x:0.5868,y:0.2996},{x:0.5368,y:0.3071},{x:0.4382,y:0.3117},{x:0.3776,y:0.3061},{x:0.6237,y:0.3414},{x:0.4934,y:0.3479},{x:0.3697,y:0.3525},{x:0.4276,y:0.3655},{x:0.5645,y:0.3711},{x:0.6855,y:0.3803},{x:0.6342,y:0.4017},{x:0.3829,y:0.4100},{x:0.4645,y:0.4165},{x:0.7447,y:0.4193},{x:0.5342,y:0.4239},{x:0.5987,y:0.4332},{x:0.6763,y:0.4341}],
+   palette:[['#f2c14e','أصفر','asfar'],['#8e6cc9','بنفسجي','banafsegi']] },
+ { id:'p52', kind:'trace', art:'p52', crop:{x:0,y:0,w:760,h:981},
+   ask:'خطط.', hint:'امشي بصبعك على الخطوط المتقطعة',
+   say:'I_p52', noHint:true,
+   box:{x:0,y:415,w:760,h:530}, skipOval:{x:95,y:893,r:58}, grows:1, gcols:3, need:0.8 },
+ { id:'p53', kind:'tap', art:'p53', crop:{x:0,y:0,w:760,h:981},
+   ask:'بص على كل وشين، ودوس على اللي مختلف.',
+   hint:'دوس على الحاجة اللي مختلفة في كل وشين',
+   say:'I_p53',
+   items:[
+     {x:555,y:110,r:58,ok:1,pair:1,word:'p53_sha3r'},
+     {x:530,y:163,r:46,ok:1,pair:1,word:'p53_3ein'},
+     {x:535,y:445,r:34,ok:1,pair:2,word:'p53_3ein'},
+     {x:548,y:487,r:30,ok:1,pair:2,word:'p53_bo2'},
+     {x:650,y:700,r:34,ok:1,pair:3,word:'p53_wedn'},
+     {x:465,y:700,r:34,ok:1,pair:3,word:'p53_wedn'} ] },
+ { id:'p54', kind:'spots', art:'p54', crop:{x:0,y:0,w:760,h:981},
+   ask:'(فوق – تحت) الصق الكرة كما هو موضح ، من صفحة القصاصات.',
+   hint:'دوس على كل دايرة، والكورة تروح مكانها',
+   say:'I_p54',
+   items:[
+     {n:'فوق العربية', k:'p54_foo2', x:535,y:187,r:44,hr:60},
+     {n:'تحت الترابيزة', k:'p54_ta7t', x:233,y:325,r:47,hr:62},
+     {n:'على الكرسي', k:'p54_3ala', x:234,y:575,r:47,hr:62},
+     {n:'تحت السرير', k:'p54_ta7t', x:472,y:690,r:45,hr:60} ] },
+ { id:'p55', kind:'match', art:'p55', crop:{x:0,y:0,w:760,h:981},
+   ask:'حوط كل شكل مع الشكل المماثل له.',
+   hint:'دوس على شكلين زي بعض',
+   say:'I_p55', needPairs:4,
+   items:[
+     {n:'محارة ١', word:'p55_mahara', pair:1, x:167,y:217,r:78},
+     {n:'محارة ٢', word:'p55_mahara', pair:1, x:562,y:542,r:87},
+     {n:'دولار رمل ١', word:'p55_mahara', pair:2, x:360,y:212,r:70},
+     {n:'دولار رمل ٢', word:'p55_mahara', pair:2, x:322,y:620,r:77},
+     {n:'محارة مشط ١', word:'p55_mahara', pair:3, x:190,y:440,r:95},
+     {n:'محارة مشط ٢', word:'p55_mahara', pair:3, x:557,y:710,r:100},
+     {n:'بوق ١', word:'p55_mahara', pair:4, x:565,y:182,r:85},
+     {n:'بوق ٢', word:'p55_mahara', pair:4, x:390,y:412,r:85},
+     {n:'بوق زيادة', word:'p55_mahara', pair:0, x:170,y:745,r:85},
+     {n:'نوتيلوس', word:'p55_mahara', pair:-1, x:585,y:330,r:75} ] },
+ { id:'p56', kind:'colour', art:'p56', crop:{x:0,y:0,w:760,h:981},
+   ask:'( مغلق – مفتوح ) حوط ما هو مغلق باللون الأحمر وما هو مفتوح باللون الأخضر.',
+   hint:'لوّن المقفول بالأحمر، والمفتوح بالأخضر',
+   say:'I_p56', auto:true, loose:true, pickTol:0.10,
+   pick:[{x:0.3355,y:0.2090},{x:0.6947,y:0.2090},{x:0.3289,y:0.4638},{x:0.6645,y:0.4771},{x:0.3395,y:0.7187},{x:0.7039,y:0.7217}],
+   palette:[['#d94f4f','أحمر','ahmar'],['#7fc45c','أخضر','akhdar']],
+   items:[
+     {n:'باب مقفول',   ok:1, want:'ahmar',  x:255,y:205,r:100},
+     {n:'باب مفتوح',   ok:1, want:'akhdar', x:528,y:205,r:100},
+     {n:'شمسية مفتوحة', ok:1, want:'akhdar', x:250,y:455,r:88},
+     {n:'شمسية مقفولة', ok:1, want:'ahmar',  x:505,y:468,r:95},
+     {n:'كتاب مفتوح',  ok:1, want:'akhdar', x:258,y:705,r:100},
+     {n:'كتاب مقفول',  ok:1, want:'ahmar',  x:535,y:708,r:82} ] },
+ { id:'p57', kind:'shapes', art:'p57', crop:{x:0,y:0,w:760,h:981},
+   ask:'( دائرة – مربع – مثلث ) الصق الشكل في مكانه الصحيح. من صفحة القصاصات.',
+   hint:'دوس جوّا كل شكل، والشكل يتملى مكانه',
+   say:'I_p57',
+   items:[
+     {shape:'c', word:'p57_daira', x:119,y:242,r:32},
+     {shape:'t', word:'p57_muthallath', poly:[[212.2,131.2],[202.3,209.3],[269.9,184.7]]},
+     {shape:'s', word:'p57_murabba', poly:[[314,109],[384,109],[384,169],[314,169]]},
+     {shape:'c', word:'p57_daira', x:467,y:135,r:34.9},
+     {shape:'s', word:'p57_murabba', poly:[[270.8,178.6],[330.4,161.5],[345.2,213.4],[285.6,230.5]]},
+     {shape:'s', word:'p57_murabba', poly:[[161.8,326.4],[209.9,293.9],[250.2,353.6],[202.1,386.1]]},
+     {shape:'t', word:'p57_muthallath', poly:[[292.6,319.2],[240.3,391.2],[317.1,404.7]]},
+     {shape:'c', word:'p57_daira', x:399,y:411,r:33.9},
+     {shape:'s', word:'p57_murabba', poly:[[443.2,365.7],[493.7,378.3],[476.8,446.3],[426.3,433.7]]},
+     {shape:'s', word:'p57_murabba', poly:[[507.7,392.3],[557.9,405.8],[542.3,463.7],[492.1,450.2]]},
+     {shape:'t', word:'p57_muthallath', poly:[[647.2,453],[624.3,530.2],[695.2,517.7]]},
+     {shape:'c', word:'p57_daira', x:567,y:639,r:33.9},
+     {shape:'s', word:'p57_murabba', poly:[[164.3,645.4],[232.2,662.4],[217.7,720.6],[149.8,703.6]]},
+     {shape:'c', word:'p57_daira', x:300,y:698,r:33.9},
+     {shape:'t', word:'p57_muthallath', poly:[[410,662.3],[375,726.3],[445,726.3]]},
+     {shape:'s', word:'p57_murabba', poly:[[457.5,690.4],[528,661.9],[550.5,717.6],[480,746.1]]}
+   ] },
+ { id:'p45', kind:'tap', art:'p45', crop:{x:0,y:0,w:760,h:1016}, rel:true,
+   ask:'حوط ما تعتقد بانه بارد.',
+   hint:'حوط الحاجات الباردة بس',
+   items:[            {n:'آيس كريم', k:'', ck:'p45_ais', x:0.255729,y:0.205904, rx:0.104851, ry:0.163042, ok:1},
+           {n:'بوتاجاز', k:'', ck:'p45_boutagaz', x:0.737933,y:0.230867, rx:0.127377, ry:0.142930, ok:0},
+           {n:'تلاجة', k:'', ck:'p45_tallaga', x:0.254022,y:0.550292, rx:0.159288, ry:0.203803, ok:1},
+           {n:'مياه بمكعبات تلج', k:'', ck:'p45_maya_talg', x:0.626280,y:0.515306, rx:0.065163, ry:0.142126, ok:1},
+           {n:'آيس كريم على عصاية', k:'', ck:'p45_ais_3asaya', x:0.303267,y:0.823433, rx:0.151243, ry:0.107533, ok:1},
+           {n:'نار', k:'', ck:'p45_nar', x:0.800098,y:0.769133, rx:0.104047, ry:0.158484, ok:0} ] },
+ { id:'p44', kind:'tap', art:'p44', crop:{x:0,y:0,w:760,h:1049}, rel:true,
+   ask:'الصق الأزرار على القميص. من صفحة القصاصات.',
+   hint:'دى صفحة قص ولزق · الأزرار في صفحة القصاصات',
+   say:'I_p44', skip:true, btnStyle:true,
+   items:[            {n:'زرار ١', k:'', x:0.457937,y:0.295248, r:0.058498, ok:1},
+           {n:'زرار ٢', k:'', x:0.457937,y:0.388647, r:0.058498, ok:1},
+           {n:'زرار ٣', k:'', x:0.457937,y:0.482046, r:0.058498, ok:1},
+           {n:'زرار ٤', k:'', x:0.457937,y:0.587414, r:0.058498, ok:1},
+           {n:'زرار ٥', k:'', x:0.457937,y:0.692419, r:0.058498, ok:1} ] },
+ { id:'p43', kind:'match', art:'p43', crop:{x:0,y:0,w:760,h:961}, rel:true,
+   ask:'صل الحيوان مع صغيره.',
+   hint:'صِل كل حيوان بصغيره',
+   items:[            {n:'عجل', k:'p43_3egl', x:0.150808,y:0.220014, rx:0.101544, ry:0.115117, pair:1, side:'L'},
+           {n:'بقرة', k:'p43_ba2ara', x:0.763689,y:0.619411, rx:0.142513, ry:0.133465, pair:1, side:'R'},
+           {n:'كتكوت', k:'p43_katkoot', x:0.157540,y:0.430270, rx:0.07, ry:0.075, pair:2, side:'L'},
+           {n:'دجاجة', k:'p43_dagaga', x:0.806104,y:0.221256, rx:0.096517, ry:0.104309, pair:2, side:'R'},
+           {n:'خروف صغير', k:'p43_kharoof_soghayar', x:0.155296,y:0.627040, rx:0.113106, ry:0.097020, pair:3, side:'L'},
+           {n:'خروف', k:'p43_kharoof', x:0.762792,y:0.411462, rx:0.137989, ry:0.122406, pair:3, side:'R'},
+           {n:'مهر', k:'p43_mohr', x:0.147890,y:0.834634, rx:0.130952, ry:0.091993, pair:4, side:'L'},
+           {n:'حصان', k:'p43_7osan', x:0.776032,y:0.825763, rx:0.161867, ry:0.140754, pair:4, side:'R'} ] },
+ { id:'p42', kind:'match', art:'p42', crop:{x:0,y:0,w:760,h:1053}, rel:true,
+   ask:'صل الفراشة بظلها.',
+   hint:'صِل كل فراشة بالظل اللي ليها',
+   items:[            {n:'فراشة ١', k:'', x:0.1836,y:0.2042, rx:0.115132, ry:0.086842, pair:1, side:'L'},
+           {n:'ظل ٣', k:'', x:0.8382,y:0.6159, rx:0.115789, ry:0.0875, pair:1, side:'R'},
+           {n:'فراشة ٢', k:'', x:0.1836,y:0.3799, rx:0.123026, ry:0.071053, pair:2, side:'L'},
+           {n:'ظل ٤', k:'', x:0.8382,y:0.8257, rx:0.132895, ry:0.071711, pair:2, side:'R'},
+           {n:'فراشة ٣', k:'', x:0.1842,y:0.5774, rx:0.1, ry:0.103947, pair:3, side:'L'},
+           {n:'ظل ١', k:'', x:0.8382,y:0.2047, rx:0.1, ry:0.103289, pair:3, side:'R'},
+           {n:'فراشة ٤', k:'', x:0.1836,y:0.8215, rx:0.105921, ry:0.093421, pair:4, side:'L'},
+           {n:'ظل ٢', k:'', x:0.8375,y:0.4055, rx:0.105921, ry:0.093421, pair:4, side:'R'} ] },
+ { id:'p40', kind:'tap', art:'p40', crop:{x:0,y:0,w:565,h:715},
+   ask:'حوط ما تعتقد بانه حاد.',
+   hint:'دوس على الحاجات الحادة',
+   items:[            {n:'تفاحة', k:'', ck:'p40_tofa7a', x:111,y:77, r:78, ok:0},
+           {n:'قلم', k:'', ck:'p40_alam', x:436,y:66, r:92, ok:1},
+           {n:'وردة', k:'', ck:'p40_warda', x:288,y:170, r:82, ok:0},
+           {n:'إبرة', k:'', ck:'p40_ebra', x:105,y:288, r:96, ok:1},
+           {n:'دبوس أمان', k:'', ck:'p40_dabous', x:491,y:250, r:68, ok:1},
+           {n:'مسمار', k:'', ck:'p40_mesmar', x:319,y:346, r:78, ok:1},
+           {n:'بلوفر', k:'', ck:'p40_bloover', x:102,y:490, r:96, ok:0},
+           {n:'آيس كريم', k:'', ck:'p40_ais', x:486,y:455, r:92, ok:0},
+           {n:'سكينة', k:'', ck:'p40_sekkeena', x:228,y:620, r:82, ok:1},
+           {n:'مقص', k:'', ck:'p40_ma2as', x:424,y:629, r:92, ok:1} ] },
+ { id:'p39', kind:'trace', art:'p39', crop:{x:0,y:0,w:636,h:685}, S:3,
+   ask:'خطط.',
+   hint:'امشي بصبعك على الخطوط المتقطعة',
+   say:'I_p39',
+   box:{x:0,y:0,w:636,h:685},
+   skipOvals:[{"x": 576.0, "y": 89.5, "r": 35.0}, {"x": 577.0, "y": 234.0, "r": 34.0}, {"x": 581.0, "y": 376.5, "r": 35.0}, {"x": 581.0, "y": 511.5, "r": 34.0}, {"x": 581.0, "y": 647.0, "r": 34.0}],
+   bands:[[0.0248,0.1752],[0.2234,0.3854],[0.4204,0.5956],[0.6190,0.7912],[0.8175,0.9883]],
+   need:0.6 },
+ { id:'p38', kind:'colour', art:'p38', crop:{x:0,y:0,w:617,h:568},
+   ask:'لون الصورة.',
+   hint:'اختار لون ودوس جوه الصورة',
+   auto:true, loose:true, needZones:10 },
+ { id:'p37', kind:'colour', art:'p37', crop:{x:0,y:0,w:708,h:637},
+   ask:'كمّل تلوين المربعات زي اللي فوق.',
+   hint:'اختار لون ودوس جوه المربع',
+   auto:true, needZones:12 },
+ { id:'p36', kind:'match', art:'p36', crop:{x:0,y:0,w:606,h:843}, rel:true,
+   ask:'للحيوانات فوائد عديدة، صل الحيوان بما نستفيد منه.',
+   hint:'صِل كل حيوان بالحاجة اللي بيديهالنا',
+   items:[ {n:'صوف', k:'p36_soof', x:0.1832,y:0.1827, r:0.138, rx:0.138, ry:0.1163, pair:1, side:'L'},
+           {n:'نحلة', k:'p36_nahla', x:0.8135,y:0.1471, r:0.116, rx:0.116, ry:0.1139, pair:2, side:'R'},
+           {n:'عسل', k:'p36_3asal', x:0.1766,y:0.3855, r:0.128, rx:0.128, ry:0.1122, pair:2, side:'L'},
+           {n:'فرخة', k:'p36_farkha', x:0.8300,y:0.3701, r:0.131, rx:0.131, ry:0.1584, pair:4, side:'R'},
+           {n:'لبن', k:'p36_laban', x:0.1782,y:0.5991, r:0.120, rx:0.120, ry:0.1378, pair:3, side:'L'},
+           {n:'خروف', k:'p36_kharoof', x:0.7937,y:0.6038, r:0.166, rx:0.166, ry:0.1650, pair:1, side:'R'},
+           {n:'بيض', k:'p36_beid', x:0.1931,y:0.8268, r:0.146, rx:0.146, ry:0.1254, pair:4, side:'L'},
+           {n:'بقرة', k:'p36_ba2ara', x:0.8069,y:0.8185, r:0.166, rx:0.166, ry:0.1568, pair:3, side:'R'} ] },
+ { id:'p35', kind:'match', art:'p35', crop:{x:0,y:0,w:606,h:859}, rel:true,
+   ask:'صل الصورة بالجزء المفقود منها.',
+   hint:'صِل كل صورة بالجزء اللي ناقص منها',
+   items:[ {n:'إيد الشمسية', k:'p35_ed_shamsiya', x:0.1931,y:0.2002, r:0.132, rx:0.132, ry:0.1015, pair:1, side:'L'},
+           {n:'طرابيزة البطة', k:'p35_tarabeeza_batta', x:0.8399,y:0.1851, r:0.135, rx:0.135, ry:0.1312, pair:2, side:'R'},
+           {n:'شمسية', k:'p35_shamsiya', x:0.8284,y:0.4005, r:0.162, rx:0.162, ry:0.1650, pair:1, side:'R'},
+           {n:'طرابيزة', k:'p35_tarabeeza', x:0.2030,y:0.4412, r:0.158, rx:0.158, ry:0.1370, pair:2, side:'L'},
+           {n:'سطل', k:'p35_satl', x:0.8152,y:0.6239, r:0.144, rx:0.144, ry:0.1617, pair:4, side:'R'},
+           {n:'عقارب الساعة', k:'p35_3awakeb', x:0.1601,y:0.6601, r:0.083, rx:0.083, ry:0.1246, pair:3, side:'L'},
+           {n:'إيد السطل', k:'p35_ed_satl', x:0.1832,y:0.8428, r:0.123, rx:0.123, ry:0.1039, pair:4, side:'L'},
+           {n:'ساعة', k:'p35_sa3a', x:0.8366,y:0.8487, r:0.141, rx:0.141, ry:0.1460, pair:3, side:'R'} ] },
+ { id:'p34', kind:'paper', art:'p34', crop:{x:0,y:0,w:606,h:825},
+   ask:'الصق صور السمك في الحوض ولونها بألوانك المفضلة. من صفحة القصاصات',
+   hint:'دى صفحة كراسة · هات القصاصات والألوان',
+   say:'I_p34' },
+ { id:'p33', kind:'tap', art:'p33', crop:{x:0,y:0,w:606,h:846}, rel:true,
+   ask:'ساعد عمر في البحث عن أدوات الاستحمام. حوط',
+   hint:'حوط أدوات الاستحمام بس',
+   say:'I_p33',
+   items:[ {n:'شامبو', k:'p33_shampoo', x:0.1452,y:0.6005, r:0.109, rx:0.109, ry:0.1865, ok:1},
+           {n:'مجلة', k:'p33_magazine', x:0.4571,y:0.5910, r:0.140, rx:0.140, ry:0.1320, ok:0},
+           {n:'فوطة', k:'p33_fouta', x:0.8036,y:0.6099, r:0.192, rx:0.192, ry:0.2096, ok:1},
+           {n:'علبة عصير', k:'p33_3aseer', x:0.1980,y:0.8475, r:0.095, rx:0.095, ry:0.1403, ok:0},
+           {n:'سبراي التنضيف', k:'p33_spray', x:0.4917,y:0.8227, r:0.122, rx:0.122, ry:0.1708, ok:0},
+           {n:'صابونة', k:'p33_sabouna', x:0.7904,y:0.8558, r:0.176, rx:0.176, ry:0.1048, ok:1} ] },
+ { id:'p32', kind:'match', art:'p32', crop:{x:0,y:0,w:606,h:837}, rel:true,
+   ask:'صل كل فردة من الحذاء بالأخرى.',
+   hint:'صِل كل فردة حذاء بالفردة التانية',
+   say:'I_p32',
+   items:[ {n:'شبشب كلب', k:'p32_kalb', x:0.2162,y:0.2067, r:0.165, rx:0.165, ry:0.1205, pair:1, side:'L'},
+           {n:'شبشب قطة', k:'p32_2ota', x:0.7772,y:0.2664, r:0.149, rx:0.149, ry:0.1196, pair:2, side:'R'},
+           {n:'شبشب سادة', k:'p32_shabshab', x:0.4934,y:0.2939, r:0.154, rx:0.154, ry:0.0817, pair:3, side:'L'},
+           {n:'شبشب بكرة', k:'p32_korra', x:0.2162,y:0.5197, r:0.148, rx:0.148, ry:0.1106, pair:4, side:'L'},
+           {n:'شبشب عليه شمس', k:'p32_shams', x:0.4901,y:0.4444, r:0.135, rx:0.135, ry:0.1287, pair:5, side:'L'},
+           {n:'شبشب بكرة', k:'p32_korra', x:0.7970,y:0.4612, r:0.145, rx:0.145, ry:0.1106, pair:4, side:'R'},
+           {n:'شبشب سادة', k:'p32_shabshab', x:0.7624,y:0.6201, r:0.154, rx:0.154, ry:0.0842, pair:3, side:'R'},
+           {n:'شبشب كلب', k:'p32_kalb', x:0.4670,y:0.6738, r:0.165, rx:0.165, ry:0.1180, pair:1, side:'R'},
+           {n:'شبشب قطة', k:'p32_2ota', x:0.2112,y:0.7969, r:0.149, rx:0.149, ry:0.1254, pair:2, side:'R'},
+           {n:'شبشب عليه شمس', k:'p32_shams', x:0.6320,y:0.8076, r:0.146, rx:0.146, ry:0.1246, pair:5, side:'R'} ] },
+ { id:'p31', kind:'trace', art:'p31', crop:{x:0,y:0,w:606,h:833}, S:3,
+   ask:'خطط.',
+   hint:'امشي بصبعك على البيضاوي المتقطع جوه كل حلاوة',
+   say:'I_p31',
+   box:{x:0,y:0,w:606,h:833},
+   ovals:[ {x:188,y:110,rx:78,ry:52}, {x:415,y:235,rx:64,ry:56}, {x:168,y:292,rx:84,ry:64},
+           {x:455,y:430,rx:66,ry:60}, {x:203,y:470,rx:88,ry:62}, {x:192,y:632,rx:88,ry:68},
+           {x:462,y:635,rx:68,ry:66} ],
+   minOvals:3 },
+ { id:'p30', kind:'trace', art:'p30', crop:{x:0,y:0,w:626,h:850}, S:3,
+   ask:'صل الحشرة لورقة الشجرة.',
+   hint:'امشي بصبعك على الخط المتقطع لكل حشرة',
+   box:{x:120,y:0,w:380,h:850},
+   bands:[[0.175,0.310],[0.350,0.490],[0.510,0.645],[0.680,0.815]],
+   need:0.5 },
+ { id:'p29', kind:'trace', art:'p29', crop:{x:0,y:0,w:722,h:604}, S:3,
+   ask:'تَتَبَّع الدواير بالقلم.',
+   hint:'امشي بصبعك على الدواير المتقطعة',
+   box:{x:0,y:0,w:722,h:604},
+   grows:4, gcols:4, need:0.55, minCells:3 },
+ { id:'p27', kind:'match', art:'p27', crop:{x:0,y:0,w:619,h:850}, rel:true,
+   ask:'صل الصورة بالجزء المفقود منها.',
+   hint:'صِل كل صورة بالجزء اللي ناقص منها',
+   items:[ {n:'شتلة', k:'p27_shatla', x:0.154,y:0.155, r:0.080, rx:0.080, ry:0.064, pair:1, side:'L'},
+           {n:'وردة', k:'p27_warda', x:0.823,y:0.294, r:0.124, rx:0.124, ry:0.100, pair:1, side:'R'},
+           {n:'سماعة التليفون', k:'p27_sam3a', x:0.170,y:0.309, r:0.145, rx:0.075, ry:0.145, pair:2, side:'L'},
+           {n:'تليفون', k:'p27_telefon', x:0.831,y:0.642, r:0.086, rx:0.086, ry:0.082, pair:2, side:'R'},
+           {n:'إيد الكوباية', k:'p27_ed', x:0.171,y:0.494, r:0.108, rx:0.072, ry:0.108, pair:3, side:'L'},
+           {n:'كوباية', k:'p27_kobaya', x:0.842,y:0.814, r:0.137, rx:0.115, ry:0.137, pair:3, side:'R'},
+           {n:'عجل', k:'p27_3agal', x:0.179,y:0.674, r:0.146, rx:0.146, ry:0.108, pair:4, side:'L'},
+           {n:'بسكليتة', k:'p27_beskleta', x:0.827,y:0.172, r:0.120, rx:0.120, ry:0.088, pair:4, side:'R'},
+           {n:'دراعات النضارة', k:'p27_der3', x:0.189,y:0.844, r:0.127, rx:0.127, ry:0.093, pair:5, side:'L'},
+           {n:'نضارة', k:'p27_nadara', x:0.831,y:0.464, r:0.131, rx:0.131, ry:0.093, pair:5, side:'R'} ] },
+ { id:'p26', kind:'tap', art:'p26', crop:{x:0,y:0,w:629,h:845}, rel:true,
+   ask:'ما سبب فرحة سعاد؟ حوط إجابتك.',
+   hint:'حوط اللي بيفرّح سعاد',
+   items:[ {n:'بتعيط', k:'', ck:'p26_3eyat', x:0.228,y:0.156, r:0.136, ok:0},
+           {n:'العروسة وقعت', k:'', ck:'p26_3aroosa', x:0.444,y:0.272, r:0.120, ok:0},
+           {n:'حفلة', k:'', ck:'p26_hafla', x:0.829,y:0.241, r:0.165, ok:1},
+           {n:'دبدوب', k:'', ck:'p26_dabdoub', x:0.182,y:0.486, r:0.159, ok:1},
+           {n:'سنانه بتوجعه', k:'', ck:'p26_senn', x:0.261,y:0.790, r:0.152, ok:0},
+           {n:'زحليقة', k:'', ck:'p26_ze7le2a', x:0.782,y:0.785, r:0.174, ok:1} ] },
+ { id:'p25', kind:'colour', art:'p25', crop:{x:0,y:0,w:722,h:676},
+   ask:'لوّن الصورة.',
+   hint:'اختار لون ودوس جوه الصورة',
+   auto:true, loose:true },
+ { id:'p23', kind:'trace', art:'p23', S:2,
+   ask:'لـ رسم السلام. خطط.',
+   hint:'امشي بصبعك على الخطوط المتقطعة',
+   box:{x:12,y:56,w:573,h:845},
+   grows:7, gcols:2, need:0.75, minCells:4 },
+ { id:'p22', kind:'paper', art:'p22', crop:{x:0,y:0,w:619,h:855},
+   ask:'ليصنع فلك دوائر على الدوائر الموجودة حالياً في حبة الفراولة الأولى باستخدام أعواد تنظيف الأذن بعد أن يضع طرف العود القطني في معجون الألوان. ويكمل على بقية حبات الفراولة.',
+   hint:'دى صفحة كراسة · هات أعواد القطن والألوان',
+   say:'I_p22' },
+ { id:'p21', kind:'tap', art:'p21', crop:{x:0,y:0,w:619,h:850}, rel:true,
+   ask:'ساعد أحمد في البحث عن أدواته المدرسية. ارسم دائرة حولها.',
+   hint:'حوط أدوات أحمد المدرسية',
+   items:[ {n:'أحمد', k:'', x:0.190,y:0.330, r:0.115, ok:0},
+           {n:'عصفور', k:'osfour', x:0.427,y:0.237, r:0.095, ok:0},
+           {n:'ألوان', k:'alwan', x:0.800,y:0.320, r:0.120, ok:1},
+           {n:'عربية', k:'arabiyya', x:0.505,y:0.464, r:0.125, ok:0},
+           {n:'كتاب', k:'kitab', x:0.204,y:0.632, r:0.100, ok:1},
+           {n:'قلم', k:'alam', x:0.555,y:0.632, r:0.115, ok:1},
+           {n:'ممحاة', k:'mimhaya', x:0.787,y:0.620, r:0.098, ok:1},
+           {n:'براية', k:'baraya', x:0.205,y:0.872, r:0.090, ok:1},
+           {n:'فرشاة رسم', k:'forshet_resm', x:0.460,y:0.848, r:0.100, ok:1},
+           {n:'مسطرة', k:'mastara', x:0.820,y:0.841, r:0.095, ok:1} ] },
+ { id:'p20', kind:'match', art:'p20', crop:{x:0,y:0,w:619,h:850}, rel:true,
+   ask:'صل الحيوان إلى بيته.',
+   hint:'صِل كل حيوان ببيته',
+   items:[ {n:'حوض',  k:'',      x:0.162,y:0.189, r:0.095, pair:1},
+           {n:'خلية', k:'',      x:0.155,y:0.361, r:0.095, pair:2},
+           {n:'بيت الكلب', k:'', x:0.159,y:0.515, r:0.100, pair:3},
+           {n:'سور',  k:'',      x:0.179,y:0.703, r:0.120, pair:4},
+           {n:'عش',   k:'',      x:0.181,y:0.873, r:0.120, pair:5},
+           {n:'كلب',  k:'kalb',  x:0.855,y:0.178, r:0.100, pair:3},
+           {n:'سمكة', k:'samaka',x:0.850,y:0.351, r:0.100, pair:1},
+           {n:'نحلة', k:'nahla', x:0.844,y:0.540, r:0.100, pair:2},
+           {n:'عصفور',k:'osfour',x:0.845,y:0.701, r:0.100, pair:5},
+           {n:'حصان', k:'hasan', x:0.857,y:0.858, r:0.105, pair:4} ] },
+ { id:'p15', kind:'match', art:'p15', crop:{x:0,y:0,w:620,h:855}, rel:true,
+   ask:'صل الحيوان بنصف جسمه الآخر.',
+   hint:'صِل نص الحيوان بالنص التاني',
+   items:[ {n:'بقرة', k:'baqara', x:0.108,y:0.164, r:0.075, pair:1},
+           {n:'زرافة', k:'zarafa', x:0.112,y:0.395, r:0.080, pair:2},
+           {n:'حمار وحشي', k:'himar', x:0.126,y:0.617, r:0.070, pair:3},
+           {n:'جمل', k:'gamal', x:0.117,y:0.820, r:0.085, pair:4},
+           {n:'حمار وحشي', k:'himar', x:0.856,y:0.168, r:0.095, pair:3},
+           {n:'جمل', k:'gamal', x:0.873,y:0.363, r:0.105, pair:4},
+           {n:'زرافة', k:'zarafa', x:0.860,y:0.612, r:0.110, pair:2},
+           {n:'بقرة', k:'baqara', x:0.850,y:0.848, r:0.085, pair:1} ] },
+ { id:'p17', kind:'paper', art:'p17', crop:{x:0,y:0,w:619,h:850},
+   ask:'الصق أعضاء الوجه من القصاصات.',
+   hint:'دى صفحة كراسة · هات القصاصات واللزق',
+   say:'I_p17' },
+ { id:'p16', kind:'circle', art:'p16', crop:{x:0,y:0,w:619,h:850}, rel:true,
+   ask:'حوط ملابس البنت باللون الوردي وملابس الولد باللون الأزرق.',
+   hint:'البنت وردي والولد أزرق',
+   items:[ {n:'ولد',   k:'walad',  x:0.290,y:0.210, r:0.105, ok:0},
+           {n:'بنت',   k:'bint',   x:0.670,y:0.210, r:0.105, ok:0},
+           {n:'شورت',  k:'shorts', x:0.190,y:0.450, r:0.100, ok:0},
+           {n:'قبعة',  k:'qobea',  x:0.752,y:0.422, r:0.105, ok:0},
+           {n:'صندل',  k:'sandal', x:0.455,y:0.568, r:0.108, ok:0},
+           {n:'تيشيرت',k:'tishirt',x:0.828,y:0.632, r:0.106, ok:0},
+           {n:'فستان', k:'festan', x:0.485,y:0.750, r:0.115, ok:0},
+           {n:'كاسكيت',k:'kaskit', x:0.190,y:0.742, r:0.103, ok:0} ],
+   then:[ {colour:'#e87ea9', idx:[3,4,6], ask:'حوط ملابس البنت باللون الوردي'},
+          {colour:'#3d7fd6', idx:[2,5,7], ask:'حوط ملابس الولد باللون الأزرق'} ] },
+ { id:'p13', kind:'match', art:'p13', crop:{x:0,y:62,w:703,h:799}, rel:true,
+   ask:'صِل كل فاكهة بظلها.',
+   hint:'وصّل الفاكهة بظلها',
+   items:[ {n:'اناناس', k:'ananas', x:0.215,y:0.135, r:0.100, pair:1},
+           {n:'كرز',   k:'karaz', x:0.200,y:0.260, r:0.100, pair:2},
+           {n:'تفاحة', k:'toffaha', x:0.210,y:0.395, r:0.100, pair:3},
+           {n:'موز',   k:'moz', x:0.220,y:0.565, r:0.100, pair:4},
+           {n:'فراولة',k:'farawla', x:0.200,y:0.710, r:0.100, pair:5},
+           {n:'عنب',   k:'enab', x:0.200,y:0.830, r:0.100, pair:6},
+           {n:'تفاحة', k:'toffaha', x:0.790,y:0.130, r:0.100, pair:3},
+           {n:'فراولة',k:'farawla', x:0.790,y:0.260, r:0.100, pair:5},
+           {n:'اناناس',k:'ananas', x:0.790,y:0.395, r:0.100, pair:1},
+           {n:'عنب',   k:'enab', x:0.790,y:0.550, r:0.100, pair:6},
+           {n:'موز',   k:'moz', x:0.790,y:0.690, r:0.100, pair:4},
+           {n:'كرز',   k:'karaz', x:0.790,y:0.845, r:0.100, pair:2} ] },
+ { id:'p6', kind:'match', art:'p6', crop:{x:0,y:0,w:619,h:783}, rel:true,
+   ask:'صل كل بيت بالبيت المطابق له ، ثم حوط البيت الكبير باللون الأحمر والبيت الصغير باللون الأزرق.',
+   hint:'وصّل البيوت اللي زي بعض',
+   items:[ {n:'كوخ', k:'beit', x:0.24,y:0.2213, r:0.115, pair:1},
+           {n:'بيت', k:'beit', x:0.55,y:0.1456, r:0.115, pair:2},
+           {n:'بيت كبير', k:'beit', x:0.8,y:0.4268, r:0.14, pair:3},
+           {n:'بيت', k:'beit', x:0.15,y:0.4592, r:0.12, pair:2},
+           {n:'بيت كبير', k:'beit', x:0.33,y:0.7512, r:0.145, pair:3},
+           {n:'كوخ', k:'beit', x:0.74,y:0.7512, r:0.115, pair:1} ],
+   then:[ {colour:'#e2574c', idx:[2,4], ask:'حوط البيت الكبير باللون الأحمر'},
+          {colour:'#3d7fd6', idx:[0,5], ask:'حوط البيت الصغير باللون الأزرق'} ] },
+ { id:'p7', kind:'match', art:'p7', crop:{x:0,y:0,w:618,h:785}, rel:true,
+   ask:'صل كل زوجين من الجوارب مع بعضهما.',
+   hint:'وصّل الجوربين اللي زي بعض',
+   items:[ {n:'منقط',  k:'gorab', x:0.2350,y:0.2537, r:0.135, pair:1},
+           {n:'منقط',  k:'gorab', x:0.2700,y:0.7404, r:0.135, pair:1},
+           {n:'كامة',  k:'gorab', x:0.5000,y:0.3078, r:0.130, pair:2},
+           {n:'كامة',  k:'gorab', x:0.7900,y:0.6972, r:0.130, pair:2},
+           {n:'مخطط',  k:'gorab', x:0.7200,y:0.1889, r:0.140, pair:3},
+           {n:'مخطط',  k:'gorab', x:0.5500,y:0.5674, r:0.130, pair:3},
+           {n:'موّاج', k:'gorab', x:0.8550,y:0.3943, r:0.120, pair:4},
+           {n:'موّاج', k:'gorab', x:0.1900,y:0.5458, r:0.130, pair:4} ] },
+ { id:'p5', kind:'colour', art:'p5', crop:{x:0,y:0,w:689,h:785}, rel:true,
+   ask:'لون ما تلبسه في يوم ممطر.',
+   hint:'لوّن بس اللي بتلبسه في المطر',
+   auto:true,
+   items:[ {n:'جاكت',  k:'gaket',   x:0.240,y:0.1969, r:0.200, ok:1},
+           {n:'جزمة',  k:'gazma',   x:0.720,y:0.5445, r:0.160, ok:1},
+           {n:'شمسية', k:'shamsiyya', x:0.300,y:0.7842, r:0.180, ok:1},
+           {n:'تيشيرت',k:'tishirt', x:0.290,y:0.5205, r:0.150, ok:0},
+           {n:'شبشب',  k:'shibshib',x:0.650,y:0.7962, r:0.160, ok:0},
+           {n:'سحابة', k:'sahaba',  x:0.620,y:0.1609, r:0.200, ok:0} ] },
+ { id:'p8', kind:'tap', art:'p8', crop:{x:0,y:0,w:664,h:780}, rel:true,
+   ask:'حوط أدوات الطبيب.',
+   hint:'دوس على أدوات الدكتور',
+   items:[ {n:'سماعة',k:'sammaha', x:0.2195,y:0.1484, r:0.1293, ok:1},
+           {n:'حقيبة',k:'hagibat_es3af', x:0.8195,y:0.1714, r:0.1098, ok:1},
+           {n:'لاصق', k:'laseq',  x:0.2105,y:0.4019, r:0.0992, ok:1},
+           {n:'ترمومتر',k:'termometer',x:0.2496,y:0.8155, r:0.1098, ok:1},
+           {n:'حقنة', k:'hoqna',  x:0.8195,y:0.6325, r:0.1098, ok:1},
+           {n:'دوا',  k:'dawa',   x:0.7895,y:0.8502, r:0.0992, ok:1},
+           {n:'منشار',k:'minshar',x:0.5203,y:0.0805, r:0.1098, ok:0},
+           {n:'شاكوش',k:'shakosh',x:0.8301,y:0.4480, r:0.0992, ok:0},
+           {n:'الدكتور',k:'doktor',x:0.4797,y:0.4480, r:0.1293, ok:0} ] },
+ { id:'p9', kind:'colour', art:'p9', crop:{x:0,y:0,w:568,h:732},
+   ask:'لوّن الخرز.',
+   hint:'اختار لون ودوس على الخرزة',
+   auto:true },
+ { id:'p10', kind:'trace', art:'p10', crop:{x:0,y:70,w:760,h:1030},
+   ask:'خط على الخطوط المتقطعة لتكمل صورة الزهرة.',
+   hint:'امشي بصباعك على الزهرة اللي في النص',
+   doneClip:'N_zahra',
+   box:{x:206,y:296,w:308,h:292} }
+];
+PAGES.sort(function(a,b){ return (a.ord||parseInt(a.id.slice(1),10))-(b.ord||parseInt(b.id.slice(1),10)); });
+PAGES.forEach(function(p){
+  if(p.rel && p.items && p.crop){ const w=p.crop.w, h=p.crop.h;
+    p.items.forEach(function(it){ it.x=it.x*w; it.y=it.y*h; it.r=it.r*w; if(it.rx){ it.rx=it.rx*w; it.ry=(it.ry||it.rx)*w; } }); }
+});
+const DBG=/[?&]dbg=1/.test(location.search);
+let dirty=true;
+const st={ mode:'page', palSel:0, i:0, found:[], placed:[], wrong:-1, wrongT:0, flash:0, done:false, msg:'', sel:-1, pairs:[], stage:0, rings:[], said:{} };
+const BTN={};
+function page(){ return PAGES[st.i]; }
+function artRect(im){
+  // fit the page scan across the width, below the header
+  const top=150, maxW=W-40, maxH=H-top-(((page()&&(page().kind==='colour'||page().palette)))?330:150);
+  const pg=page(), c=pg&&pg.crop;
+  const iw=c?c.w:(im.naturalWidth||760), ih=c?c.h:(im.naturalHeight||1103);
+  const s=Math.min(maxW/iw, maxH/ih);
+  return { x:(W-iw*s)/2, y:top+(maxH-ih*s)/2, w:iw*s, h:ih*s, s:s };
+}
+function drawPage(){
+  const p=page();
+  ctx.fillStyle='#fdf3e7'; ctx.fillRect(0,0,W,H);
+  // instruction banner (the book's own words)
+  ctx.fillStyle='#fff'; rr(30,26,W-60,96,22); ctx.fill();
+  ctx.strokeStyle='#e9d3b8'; ctx.lineWidth=4; rr(30,26,W-60,96,22); ctx.stroke();
+  ctx.fillStyle='#8a5a44'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const askNow = (p.then && st.stage>0 && p.then[st.stage-1]) ? p.then[st.stage-1].ask : p.ask;
+  const sayKey0 = (p.then && st.stage>0 && p.then[st.stage-1] && p.then[st.stage-1].clip) ? p.then[st.stage-1].clip : (p.say || ('I_'+p.id));
+  const hasSay = !!CLIPS[sayKey0];
+  const textW = hasSay ? (W-100-64) : (W-100);
+  const textX = hasSay ? (W/2+32) : (W/2);
+  let fs=29, lh=34;
+  for(; fs>=14; fs--){
+    lh=Math.round(fs*1.18);
+    ctx.font=F('bold',fs);
+    const n=nLines(askNow, textW);
+    const y0=74-(n-1)*lh/2, yEnd=y0+(n-1)*lh;
+    if(y0-fs*0.58>30 && yEnd+fs*0.58<118) break;
+  }
+  if(fs<14) fs=14;
+  lh=Math.round(fs*1.18);
+  ctx.font=F('bold',fs);
+  wrap(askNow, textX, 74, textW, lh);
+  BTN.say = null;
+  if(hasSay){
+    const bx=46, by=46, bs=56;
+    ctx.fillStyle='#f6e7d6'; rr(bx,by,bs,bs,14); ctx.fill();
+    ctx.strokeStyle='#e0c6a8'; ctx.lineWidth=3; rr(bx,by,bs,bs,14); ctx.stroke();
+    ctx.fillStyle='#8a5a44';
+    ctx.beginPath(); ctx.moveTo(bx+17,by+22); ctx.lineTo(bx+24,by+22); ctx.lineTo(bx+32,by+14);
+    ctx.lineTo(bx+32,by+42); ctx.lineTo(bx+24,by+34); ctx.lineTo(bx+17,by+34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#8a5a44'; ctx.lineWidth=2.6;
+    ctx.beginPath(); ctx.arc(bx+33,by+28,7,-0.95,0.95); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx+33,by+28,13,-0.85,0.85); ctx.stroke();
+    BTN.say={x:bx,y:by,w:bs,h:bs};
+  }
+  // the book's page
+  const im=ART[p.art];
+  if(im && im.complete && im.naturalWidth){
+    const r=artRect(im); st._r=r;
+    const c=p.crop;
+    if(p.kind==='colour' && st.paint) ctx.drawImage(st.paint.c, r.x, r.y, r.w, r.h);
+    else if(c) ctx.drawImage(im, c.x, c.y, c.w, c.h, r.x, r.y, r.w, r.h);
+    else ctx.drawImage(im, r.x, r.y, r.w, r.h);
+    if((p.kind==='colour' && (!p.traceFirst || st.trDone)) || (p.palette&&p.palette.length&&p.kind!=='colour')){
+      // palette
+      ((p.palette&&p.palette.length)?p.palette:PALETTE).forEach(function(sw,i){
+        const px=60+i*100, py=H-250, sel=(((p.kind==='colour')?((st.paint&&st.paint.sel)||0):(st.palSel||0))===i);
+        ctx.fillStyle=sw[0]; circle(px,py,32); ctx.fill();
+        ctx.strokeStyle= sel? '#8a5a44':'rgba(0,0,0,.12)'; ctx.lineWidth= sel? 6:2;
+        circle(px,py,32); ctx.stroke();
+        if(sel){ ctx.strokeStyle='#fff'; ctx.lineWidth=3; circle(px,py,24); ctx.stroke(); }
+      });
+    }
+    if((p.kind==='trace' || p.traceFirst) && st.tr){
+      ctx.save(); ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(st.tr.ov, r.x, r.y, r.w, r.h);
+      ctx.restore();
+      if(st.tr.hint && st.tr.hint.length>1 && !st.touched && !st.done && !st.trDone){
+        if(!st.hintT) st.hintT=performance.now();
+        const span=2400, t0=((performance.now()-st.hintT)%span)/span;
+        const f=t0*(st.tr.hint.length-1), i0=Math.floor(f), i1=Math.min(st.tr.hint.length-1,i0+1), fr=f-i0;
+        const a=st.tr.hint[i0], b=st.tr.hint[i1];
+        const hx=r.x+(a.x+(b.x-a.x)*fr)*st.tr.S*r.s, hy=r.y+(a.y+(b.y-a.y)*fr)*st.tr.S*r.s;
+        ctx.beginPath(); ctx.arc(hx,hy,Math.max(7,11*r.s),0,6.2832);
+        ctx.fillStyle='rgba(226,161,60,.85)'; ctx.fill();
+        ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.stroke();
+      }
+      if(DBG && p.box){ ctx.strokeStyle='rgba(226,87,76,.6)'; ctx.lineWidth=2;
+        ctx.strokeRect(r.x+p.box.x*r.s, r.y+p.box.y*r.s, p.box.w*r.s, p.box.h*r.s); }
+    }
+    if(p.kind==='match' || p.kind==='circle' || (p.then && p.then.length)){
+      // lines for solved pairs
+      st.pairs.forEach(function(pr){
+        const a=p.items[pr[0]], b=p.items[pr[1]];
+        ctx.strokeStyle='#7fc45c'; ctx.lineWidth=6;
+        ctx.beginPath(); ctx.moveTo(r.x+a.x*r.s, r.y+a.y*r.s); ctx.lineTo(r.x+b.x*r.s, r.y+b.y*r.s); ctx.stroke();
+      });
+      p.items.forEach(function(it,k){
+        const px=r.x+it.x*r.s, py=r.y+it.y*r.s, pr=it.r*r.s;
+        const solved = st.pairs.some(function(pr){ return pr[0]===k||pr[1]===k; });
+        const ring = (st.rings||[]).filter(function(q){return q.i===k;})[0];
+        const pry = it.rx? (it.ry||it.rx)*r.s : 0;
+        if(ring){ ctx.strokeStyle=ring.c; ctx.lineWidth=8; circle(px,py,pr,pry); ctx.stroke(); }
+        else if(st.sel===k || solved){ ctx.strokeStyle= solved? '#7fc45c':'#e2a13c'; ctx.lineWidth=7; circle(px,py,pr,pry); ctx.stroke(); }
+      });
+    }
+    const sayKey = p.say || ('I_'+p.id);
+    if(!st.said[p.id] && CLIPS[sayKey] && playClip(sayKey)) st.said[p.id]=1;
+    if(p.kind==='tap'){
+      p.items.forEach(function(it,k){
+        const px=r.x+it.x*r.s, py=r.y+it.y*r.s, pr=(it.r||it.rx||0)*r.s;
+        if(st.found.indexOf(k)>=0){
+          const pry2=it.rx? (it.ry||it.rx)*r.s : 0;
+          if(p.btnStyle){
+            ctx.fillStyle='#8a5a44'; circle(px,py,pr*.92,pry2*.92); ctx.fill();
+            ctx.fillStyle='#fdf3e7';
+            circle(px-pr*.30,py,pr*.15); ctx.fill();
+            circle(px+pr*.30,py,pr*.15); ctx.fill();
+            ctx.strokeStyle='#6b4132'; ctx.lineWidth=3; circle(px,py,pr*.92,pry2*.92); ctx.stroke();
+          } else if(p.colourRule){
+            ctx.save(); ctx.globalAlpha=0.55;
+            const pal3=(p.palette&&p.palette.length)?p.palette:PALETTE;
+            const swc=pal3.filter(function(q){return q[2]===it.want;})[0];
+            ctx.fillStyle=swc?swc[0]:'#7fc45c';
+            if(it.rx && it.rx/Math.max(it.ry,1)>2.5){ rr(px-pr,py-pry2,pr*2,pry2*2,Math.min(pry2,26)); ctx.fill(); }
+            else { circle(px,py,pr,pry2); ctx.fill(); }
+            ctx.restore();
+            ctx.strokeStyle='#8a5a44'; ctx.lineWidth=3;
+            if(it.rx && it.rx/Math.max(it.ry,1)>2.5){ rr(px-pr,py-pry2,pr*2,pry2*2,Math.min(pry2,26)); ctx.stroke(); }
+            else { circle(px,py,pr,pry2); ctx.stroke(); }
+          } else {
+            ctx.strokeStyle='#5fae3f'; ctx.lineWidth=Math.max(10,pr*0.14); circle(px,py,pr,pry2); ctx.stroke();
+          }
+        }
+        if(st.wrong===k && st.wrongT>0 && !p.colourRule && !p.softWrong){
+          ctx.strokeStyle='#f0956f'; ctx.lineWidth=8;
+          ctx.beginPath(); ctx.moveTo(px-pr*.7,py-pr*.7); ctx.lineTo(px+pr*.7,py+pr*.7);
+          ctx.moveTo(px+pr*.7,py-pr*.7); ctx.lineTo(px-pr*.7,py+pr*.7); ctx.stroke();
+        }
+      });
+    }
+  }
+  if(p.kind==='paste'){
+    const img=ART[p.art], RR=st._r;
+    (st.placed||[]).forEach(function(pl){
+      const f=p.items[pl.f], sl=p.items[pl.s];
+      if(!img||!img.naturalWidth||!RR) return;
+      const X=RR.x+sl.x*RR.s, Y=RR.y+sl.y*RR.s, R=sl.r*RR.s*1.06;
+      ctx.save(); ctx.beginPath(); ctx.arc(X,Y,R,0,7); ctx.clip();
+      ctx.drawImage(img, f.sx,f.sy,f.sw,f.sh, X-R, Y-R, R*2, R*2);
+      ctx.restore();
+      ctx.strokeStyle='#7fc45c'; ctx.lineWidth=4; circle(X,Y,R); ctx.stroke();
+    });
+    if(st.sel>=0 && RR){
+      const f=p.items[st.sel];
+      ctx.strokeStyle='#e2a13c'; ctx.lineWidth=7;
+      circle(RR.x+f.x*RR.s, RR.y+f.y*RR.s, f.r*RR.s*1.06); ctx.stroke();
+    }
+  }
+  if(p.kind==='spots'){
+    const RR=st._r;
+    if(RR) p.items.forEach(function(it,k){
+      if((st.found||[]).indexOf(k)<0) return;
+      const px=RR.x+it.x*RR.s, py=RR.y+it.y*RR.s, pr=it.r*RR.s*.86;
+      ctx.save();
+      ctx.fillStyle='#7fc45c'; circle(px,py,pr); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=4; circle(px,py,pr); ctx.stroke();
+      ctx.restore();
+    });
+  }
+  if(p.kind==='shapes'){
+    const RR=st._r;
+    if(RR) p.items.forEach(function(it,k){
+      if((st.found||[]).indexOf(k)<0) return;
+      const col=it.shape==='c'?'#7fc45c':(it.shape==='s'?'#d94f4f':'#4f8fd9');
+      ctx.save(); ctx.fillStyle=col;
+      if(it.shape==='c'){
+        const px=RR.x+it.x*RR.s, py=RR.y+it.y*RR.s, pr=it.r*RR.s*.93;
+        circle(px,py,pr); ctx.fill();
+      } else {
+        const P=it.poly.map(function(q){ return [RR.x+q[0]*RR.s, RR.y+q[1]*RR.s]; });
+        let ax=0,ay=0; P.forEach(function(q){ ax+=q[0]; ay+=q[1]; }); ax/=P.length; ay/=P.length;
+        ctx.translate(ax,ay); ctx.scale(.93,.93); ctx.translate(-ax,-ay);
+        ctx.beginPath();
+        P.forEach(function(q,i2){ if(i2) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); });
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
+  // footer
+  ctx.fillStyle='#8a5a44'; ctx.font=F('bold',26); ctx.textAlign='center'; ctx.textBaseline='middle';
+  if(p.kind==='paper'){
+    ctx.fillStyle='#7fc45c'; rr(180,H-130,360,86,42); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font=F('bold',32); ctx.fillText('بعدين', 360, H-86);
+    BTN.next={x:180,y:H-130,w:360,h:86};
+    ctx.fillStyle='#b08a6a'; ctx.font=F('bold',24);
+    ctx.fillText(p.hint || 'دى صفحة في الكراسة', 360, H-190);
+  } else if(st.done){
+    ctx.fillStyle='#7fc45c'; rr(180,H-130,360,86,42); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font=F('bold',34); ctx.fillText('برافو!', 360, H-86);
+    BTN.next={x:180,y:H-130,w:360,h:86};
+  } else {
+    let hy=H-84;
+    if(p.skip){
+      ctx.fillStyle='#7fc45c'; rr(180,H-130,360,86,42); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font=F('bold',32); ctx.fillText('بعدين', 360, H-86);
+      BTN.next={x:180,y:H-130,w:360,h:86}; hy=H-196;
+    } else BTN.next=null;
+    ctx.fillStyle='#b08a6a'; ctx.font=F('bold',26);
+    wrap(p.hint || (p.kind==='match'? 'صِل الشمال باليمين' : (p.kind==='colour'? 'اختار لون ولوّن' : 'دوس على اللي الخباز محتاجه')), 360, hy, 380, 40);
+  }
+  ctx.fillStyle='rgba(255,255,255,.95)'; rr(30,H-130,130,86,42); ctx.fill();
+  ctx.fillStyle='#8a5a44'; ctx.font=F('bold',26);
+  ctx.fillText('رجوع', 95, H-86);
+  BTN.back={x:30,y:H-130,w:130,h:86};
+}
+function nLines(t,maxW){
+  const words=(t||'').split(' '), lines=[]; let cur='';
+  words.forEach(function(w){ const t2=cur?cur+' '+w:w;
+    if(ctx.measureText(t2).width>maxW){ lines.push(cur); cur=w; } else cur=t2; });
+  if(cur) lines.push(cur);
+  return Math.max(1,lines.length);
+}
+function wrap(t,cx,cy,maxW,lh){
+  const words=t.split(' '), lines=[]; let cur='';
+  words.forEach(function(w){ const t2=cur?cur+' '+w:w;
+    if(ctx.measureText(t2).width>maxW){ lines.push(cur); cur=w; } else cur=t2; });
+  if(cur) lines.push(cur);
+  const y0=cy-(lines.length-1)*lh/2;
+  lines.forEach(function(l,i){ ctx.fillText(l,cx,y0+i*lh); });
+}
+function hit(p){
+  const r=st._r, pg=page();
+  if(BTN.back && p.x>BTN.back.x && p.x<BTN.back.x+BTN.back.w && p.y>BTN.back.y && p.y<BTN.back.y+BTN.back.h){ st.msg='رجوع'; return 'back'; }
+  if(BTN.say && p.x>BTN.say.x && p.x<BTN.say.x+BTN.say.w && p.y>BTN.say.y && p.y<BTN.say.y+BTN.say.h) return 'say';
+  if(BTN.next && p.x>BTN.next.x && p.x<BTN.next.x+BTN.next.w && p.y>BTN.next.y && p.y<BTN.next.y+BTN.next.h) return 'next';
+  if(pg.kind==='paper' && pg.say && !st.said[pg.id] && playClip(pg.say)) st.said[pg.id]=1;
+  if(pg.kind==='trace'){
+    const rr3=st._r;
+    if(rr3 && !st.done) traceAt((p.x-rr3.x)/rr3.s, (p.y-rr3.y)/rr3.s);
+    return;
+  }
+  if(pg.kind==='colour' && pg.traceFirst && !st.trDone){
+    const rr4=st._r;
+    if(rr4 && !st.done) traceAt((p.x-rr4.x)/rr4.s, (p.y-rr4.y)/rr4.s);
+    return;
+  }
+  if(pg.kind==='colour' || (pg.palette&&pg.palette.length)){
+    const pal=(pg.palette&&pg.palette.length)?pg.palette:PALETTE;
+    for(let i=0;i<pal.length;i++){
+      const px=60+i*100, py=H-250;
+      if((p.x-px)*(p.x-px)+(p.y-py)*(p.y-py) < 40*40) return 'pal'+i;
+    }
+  }
+  if(!pg.items) return -1;
+  if(pg.kind==='shapes' && r) return itemAt((p.x-r.x)/r.s, (p.y-r.y)/r.s);
+  for(let k=0;k<pg.items.length;k++){
+    const it=pg.items[k], px=r.x+it.x*r.s, py=r.y+it.y*r.s, pr=(it.hr||it.r)*r.s;
+    if(it.rx){ const ex=it.rx*r.s, ey=(it.ry||it.rx)*r.s;
+      const dx=(p.x-px)/ex, dy=(p.y-py)/ey;
+      if(dx*dx+dy*dy < 1) return k;
+    } else if((p.x-px)*(p.x-px)+(p.y-py)*(p.y-py) < pr*pr) return k;
+  }
+  return -1;
+}
+function onDown(p){
+  const h=hit(p), pg=page();
+  if(typeof h==='string' && h.indexOf('pal')===0){ const v=+h.slice(3); st.palSel=v; if(st.paint) st.paint.sel=v; return; }
+  if(h==='say'){ const k=(pg.then && st.stage>0 && pg.then[st.stage-1] && pg.then[st.stage-1].clip) ? pg.then[st.stage-1].clip : (pg.say||('I_'+pg.id)); playClip(k); return; }
+  if(h==='back'){ st.msg='رجوع'; return; }
+  if(h==='next'){ if(st.i+1<PAGES.length){ st.i++; st.found=[]; st.pairOk=[]; st.done=false; st.wrong=-1; st.sel=-1; st.pairs=[]; st.stage=0; st.rings=[]; st.placed=[]; st.paint=null; initPaint(); buildZones(); buildTrace(); if(page().kind==='circle' || (page().then && page().then.length)){ st.stage=1; st.rings=[]; } } return; }
+  if(pg.kind==='colour'){
+    if(pg.traceFirst && !st.trDone) return;
+    const rr2=st._r;
+    if(rr2 && p.x>rr2.x && p.x<rr2.x+rr2.w && p.y>rr2.y && p.y<rr2.y+rr2.h && !st.done){
+      const cx=(p.x-rr2.x)/rr2.s, cy=(p.y-rr2.y)/rr2.s;
+      const pal=(pg.palette&&pg.palette.length)?pg.palette:PALETTE; const sw=pal[(st.paint&&st.paint.sel)||0];
+      if(pg.items){
+        const ii=itemAt(cx,cy);
+        if(ii>=0 && pg.items[ii].want && pg.items[ii].want!==sw[2]){ sfxNo(); return; }
+        if(ii<0 || !pg.items[ii].ok){ sfxNo(); }
+        else if(fillItem(pg.items[ii], sw[0])){ if(!playClip('N_'+pg.items[ii].k)) playClip('N_'+sw[2]); paintItemState(); }
+        else sfxNo();
+      } else if(pg.auto){
+        const fr=fillZoneAt(cx,cy,sw[0]);
+        if(fr===true){ playClip('N_'+sw[2]); }
+        else sfxNo();
+      } else if(floodFill(cx,cy,sw[0])){ playClip('N_'+sw[2]); paintZoneState(); }
+      else sfxNo();
+    }
+    return;
+  }
+  if(pg.kind==='shapes'){
+    if(h<0){ sfxNo(); return; }
+    if(st.found.indexOf(h)>=0) return;
+    st.found.push(h);
+    const it=pg.items[h];
+    if(it.word) playClip(it.word); else if(it.k) playClip('N_'+it.k);
+    sfxGood();
+    if(st.found.length===pg.items.length){ st.done=true; sfxWin(); }
+    return;
+  }
+  if(h<0) return;
+  const it=pg.items[h];
+  if(pg.kind==='paste'){
+    if(it.role==='face'){
+      if(st.placed.some(function(pl){return pl.f===h;})) return;
+      st.sel=h; if(it.k) playClip(it.k); sfxGood(); return;
+    }
+    if(it.role==='slot'){
+      if(st.placed.some(function(pl){return pl.s===h;})) return;
+      if(st.sel<0){ sfxNo(); return; }
+      st.placed.push({f:st.sel,s:h}); sfxGood(); st.sel=-1;
+      if(st.placed.length===pg.items.filter(function(q){return q.role==='face';}).length){ st.done=true; sfxWin(); }
+      return;
+    }
+    return;
+  }
+  if(pg.kind==='spots'){
+    if(h<0){ sfxNo(); return; }
+    if(st.found.indexOf(h)>=0) return;
+    st.found.push(h);
+    const its=pg.items[h];
+    if(its.k) playClip(its.k);
+    sfxGood();
+    if(st.found.length===pg.items.length){ st.done=true; sfxWin(); }
+    return;
+  }
+  if(pg.then && pg.then.length && st.stage>0){
+    const stg=pg.then[st.stage-1];
+    if(!st.rings) st.rings=[];
+    if(stg.idx.indexOf(h)>=0){
+      if(!st.rings.some(function(r){return r.i===h;})){
+        st.rings.push({i:h, c:stg.colour}); sfxGood(); if(it.k) playClip('N_'+it.k);
+      }
+      const allDone=stg.idx.every(function(i){ return st.rings.some(function(r){return r.i===i;}); });
+      if(allDone){
+        if(st.stage < pg.then.length){ st.stage++; const nx=pg.then[st.stage-1]; if(nx && nx.clip) playClip(nx.clip); }
+        else { st.done=true; sfxWin(); }
+      }
+    } else { st.wrong=h; st.wrongT=1.0; sfxNo(); }
+    return;
+  }
+  if(pg.kind==='match'){
+    if(st.pairs.some(function(pr){ return pr[0]===h||pr[1]===h; })) return;
+    if(st.sel<0){ st.sel=h; if(it.word) playClip(it.word); else if(it.k) playClip('N_'+it.k); return; }
+    if(st.sel===h){ st.sel=-1; return; }
+    const a=pg.items[st.sel];
+    if(a.pair===it.pair && a!==it){
+      st.pairs.push([st.sel,h]); if(it.word) playClip(it.word); else if(it.k) playClip(it.k); sfxGood(); st.sel=-1;
+      if(st.pairs.length===(pg.needPairs||pg.items.length/2)){
+        if(pg.then && pg.then.length){ st.stage=1; st.rings=[]; }
+        else { st.done=true; sfxWin(); }
+      }
+    } else { st.wrong=h; st.wrongT=1.0; sfxNo(); st.sel=-1; }
+    return;
+  }
+  if(pg.colourRule){
+    if(st.found.indexOf(h)>=0) return;
+    const pal=(pg.palette&&pg.palette.length)?pg.palette:PALETTE;
+    const sw=pal[st.palSel||0];
+    if(!it.want || it.want!==sw[2]){ sfxNo(); return; }
+    st.found.push(h); if(it.word) playClip(it.word); sfxGood();
+    if(st.found.length===pg.items.length){ st.done=true; sfxWin(); }
+    return;
+  }
+  if(it.ck) playClip(it.ck);
+  if(it.ok){
+    if(it.pair){
+      if(!st.pairOk) st.pairOk=[];
+      if(st.pairOk.indexOf(it.pair)<0){
+        st.pairOk.push(it.pair);
+        if(st.found.indexOf(h)<0) st.found.push(h);
+        if(it.word) playClip(it.word); else if(it.k) playClip('N_'+it.k);
+        sfxGood();
+      }
+      const prs=pg.items.filter(function(x){return x.ok && x.pair;}).map(function(x){return x.pair;})
+        .filter(function(v,i2,a){return a.indexOf(v)===i2;});
+      const allDone=prs.every(function(pr){ return st.pairOk.indexOf(pr)>=0; });
+      if(allDone && !st.done){ st.done=true; sfxWin(); }
+    } else {
+    if(st.found.indexOf(h)<0){ st.found.push(h); if(it.k) playClip('N_'+it.k); sfxGood(); }
+    if(st.found.length===pg.items.filter(function(x){return x.ok;}).length){ st.done=true; sfxWin(); }
+    }
+  } else {
+    st.wrong=h; st.wrongT=1.0; sfxNo();
+  }
+}
+cv.addEventListener('pointermove', function(e){
+  if(st.mode!=='page') return;
+  dirty=true;
+  const pg=page(); if(!pg || (pg.kind!=='trace' && !pg.traceFirst)) return;
+  if(pg.traceFirst && st.trDone) return;
+  const r=st._r; if(!r) return;
+  const b=cv.getBoundingClientRect();
+  const p={x:(e.clientX-b.left)*(W/b.width), y:(e.clientY-b.top)*(H/b.height)};
+  traceAt((p.x-r.x)/r.s, (p.y-r.y)/r.s);
+}, {passive:true});
+cv.addEventListener('pointerdown', function(e){
+  e.preventDefault(); snd(); dirty=true;
+  const r=cv.getBoundingClientRect();
+  onDown({x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height)});
+}, {passive:false});
+cv.addEventListener('touchstart', function(e){ e.preventDefault(); }, {passive:false});
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  st.flash+=dt; if(st.wrongT>0){ st.wrongT-=dt; dirty=true; }
+  ensureArt();
+  if(dirty){ dirty=false; ctx.clearRect(0,0,W,H); drawPage(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__tam={PAGES:PAGES, st:st, BTN:BTN, onDown:onDown};
+</script><script>
+if('serviceWorker' in navigator){ addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
+</script>
+</body></html>
